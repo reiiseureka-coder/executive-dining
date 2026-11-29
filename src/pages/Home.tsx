@@ -2,7 +2,7 @@ import { useState } from "react";
 import { ArrowRight, Search as SearchIcon } from "lucide-react";
 import type { Page } from "../types";
 import type { SearchParams } from "../lib/search";
-import { restaurants } from "../data/mockData";
+import { useRestaurants } from "../hooks/useRestaurants";
 import RestaurantCard from "../components/RestaurantCard";
 import SampleNotice from "../components/SampleNotice";
 interface HomeProps {
@@ -14,21 +14,16 @@ interface HomeProps {
 }
 export default function Home({ onNavigate }: HomeProps) {
   const [query, setQuery] = useState("");
+  const listing = useRestaurants();
+  const restaurants = listing?.restaurants ?? [];
+  const isSample = listing?.source === "sample";
   return (
     <>
       <section className="home-hero page-width">
         <div className="hero-copy">
-          <p className="eyebrow">A PLACE FOR GOOD CONVERSATION</p>
-          <h1>
-            <span>大切な話を、</span>
-            <span>心地よい一席で。</span>
-          </h1>
+          <h1>会食のお店を探す</h1>
           <p className="hero-description">
-            個室、予算、アクセス。
-            <br />
-            会食の条件をひとつずつ確かめて、
-            <br className="mobile-break" />
-            次の一軒を見つける。
+            個室・予算・アクセスを確かめて、落ち着いて大切な話ができるお店を探せます。
           </p>
           <form
             className="hero-search"
@@ -82,20 +77,17 @@ export default function Home({ onNavigate }: HomeProps) {
             alt="落ち着いたレストランのテーブルセッティングのイメージ"
             fetchPriority="high"
           />
-          <figcaption>
-            <span>THE DINING NOTE</span>
-            <span>ゆっくり話せる、その場所へ。</span>
-          </figcaption>
         </figure>
       </section>
-      <div className="page-width">
-        <SampleNotice compact />
-      </div>
+      {isSample && (
+        <div className="page-width">
+          <SampleNotice compact />
+        </div>
+      )}
       <section className="page-width section-space">
         <div className="section-heading">
           <div>
-            <p className="eyebrow">EXPLORE BY AREA</p>
-            <h2>集まりやすい街から。</h2>
+            <h2>集まりやすいエリアから探す</h2>
           </div>
           <button
             className="text-link"
@@ -110,12 +102,11 @@ export default function Home({ onNavigate }: HomeProps) {
             { name: "東京", sub: "銀座・六本木・恵比寿・新宿", q: "東京" },
             { name: "京都", sub: "南禅寺", q: "京都" },
             { name: "大阪", sub: "北堀江", q: "大阪" },
-          ].map((area, index) => (
+          ].map((area) => (
             <button
               key={area.name}
               onClick={() => onNavigate("search", undefined, { query: area.q })}
             >
-              <span className="area-number">0{index + 1}</span>
               <span>
                 <strong>{area.name}</strong>
                 <small>{area.sub}</small>
@@ -128,12 +119,13 @@ export default function Home({ onNavigate }: HomeProps) {
       <section className="page-width section-space selection-section">
         <div className="section-heading">
           <div>
-            <p className="eyebrow">THE COLLECTION</p>
-            <h2>一席を選ぶ、手がかり。</h2>
-            <p>気になるお店を保存して、条件を見比べる。</p>
+            <h2>掲載店舗</h2>
+            <p>気になるお店を保存して条件を見比べられます。</p>
           </div>
-          <span className="quiet-label">
-            掲載サンプル {restaurants.length} 店
+          <span className="quiet-label" role="status">
+            {listing
+              ? `${isSample ? "掲載サンプル" : "掲載店舗"} ${restaurants.length} 店`
+              : "店舗を読み込み中…"}
           </span>
         </div>
         <div className="restaurant-grid">
@@ -141,6 +133,7 @@ export default function Home({ onNavigate }: HomeProps) {
             <RestaurantCard
               key={restaurant.id}
               restaurant={restaurant}
+              isSample={isSample}
               onClick={(id) => onNavigate("detail", id)}
             />
           ))}
@@ -158,12 +151,7 @@ export default function Home({ onNavigate }: HomeProps) {
       <section className="planning-section">
         <div className="page-width planning-inner">
           <div>
-            <p className="eyebrow">BEFORE YOU BOOK</p>
-            <h2>
-              いい会食は、
-              <br />
-              小さな確認から。
-            </h2>
+            <h2>予約前に確認すること</h2>
             <button className="text-link" onClick={() => onNavigate("about")}>
               このサービスについて
               <ArrowRight size={16} />
@@ -172,20 +160,19 @@ export default function Home({ onNavigate }: HomeProps) {
           <ol>
             {[
               {
-                title: "話す内容に合った席を",
-                text: "個室の仕切りや音の通り方は、予約時にお店へ確認。",
+                title: "話す内容に合った席か",
+                text: "予約時に個室の仕切りや音の通り方をお店に確認します。",
               },
               {
-                title: "総額を先に確かめる",
-                text: "コースに加えて、飲み物・サービス料・個室料も確認。",
+                title: "飲み物や各種料金を含めた総額",
+                text: "コースの料金に加え、飲み物代・サービス料・個室料も事前に確認します。",
               },
               {
-                title: "行きも帰りも、無理なく",
-                text: "駅からの道順、集合時間、帰りの交通手段まで。",
+                title: "集合と帰りの交通手段",
+                text: "無理なく行き帰りできるよう、駅からの道順・集合時間・帰りの交通手段を確認します。",
               },
-            ].map((item, index) => (
+            ].map((item) => (
               <li key={item.title}>
-                <span>0{index + 1}</span>
                 <div>
                   <h3>{item.title}</h3>
                   <p>{item.text}</p>

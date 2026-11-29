@@ -1,4 +1,4 @@
-@import url("https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@400;500;600;700&family=Noto+Serif+JP:wght@400;500;600&display=swap");
+@import url("https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@400;500;600;700&display=swap");
 @import "tailwindcss";
 @theme {
   --color-slate-50: #f8f7f3;
@@ -87,19 +87,9 @@ p,
 figure {
   margin: 0;
 }
-.font-serif {
-  font-family: "Noto Serif JP", Georgia, serif;
-}
 .page-width {
   width: min(1160px, calc(100% - 80px));
   margin-inline: auto;
-}
-.eyebrow {
-  font-size: 10px;
-  font-weight: 600;
-  letter-spacing: 0.18em;
-  line-height: 1.6;
-  color: #64715c;
 }
 .site-header {
   background: #f8f7f3f5;
@@ -146,7 +136,7 @@ figure {
   font:
     14px Georgia,
     serif;
-  letter-spacing: 0.09em;
+  letter-spacing: 0.04em;
 }
 .brand .wordmark {
   display: grid;
@@ -154,7 +144,6 @@ figure {
   gap: 3px;
 }
 .brand .wordmark span {
-  letter-spacing: 0.28em;
   font-size: 12px;
 }
 .desktop-nav {
@@ -214,23 +203,14 @@ figure {
   align-items: center;
 }
 .hero-copy h1 {
-  font:
-    500 clamp(29px, 3.1vw, 45px)/1.7 "Noto Serif JP",
-    serif;
-  letter-spacing: 0.04em;
+  font: 500 clamp(29px, 3.1vw, 45px)/1.7 "Noto Sans JP", sans-serif;
   margin: 20px 0;
-}
-.hero-copy h1 span {
-  display: block;
 }
 .hero-description {
   font-size: 13px;
   line-height: 2.1;
   color: #737969;
   margin-bottom: 28px;
-}
-.mobile-break {
-  display: none;
 }
 .hero-figure {
   height: 430px;
@@ -242,23 +222,6 @@ figure {
   width: 100%;
   height: 100%;
   object-fit: cover;
-}
-.hero-figure figcaption {
-  position: absolute;
-  bottom: 0;
-  left: 0;
-  right: 0;
-  padding: 40px 22px 18px;
-  display: flex;
-  gap: 12px;
-  justify-content: space-between;
-  font-size: 10px;
-  color: white;
-  background: linear-gradient(transparent, #17201999);
-}
-.hero-figure figcaption span:first-child {
-  font-size: 9px;
-  letter-spacing: 0.16em;
 }
 .hero-search {
   display: flex;
@@ -320,9 +283,9 @@ figure {
   font-size: 11px;
   line-height: 1.9;
 }
-.sample-notice .eyebrow {
+.sample-notice-label {
   flex-shrink: 0;
-  margin-top: 3px;
+  font-weight: 600;
 }
 .section-space {
   padding-block: 58px 12px;
@@ -336,12 +299,10 @@ figure {
 }
 .section-heading h2,
 .planning-inner h2 {
-  font:
-    500 26px/1.7 "Noto Serif JP",
-    serif;
+  font: 500 26px/1.7 "Noto Sans JP", sans-serif;
   margin-top: 8px;
 }
-.section-heading p:not(.eyebrow) {
+.section-heading p {
   font-size: 12px;
   color: #747c6b;
   margin-top: 8px;
@@ -383,16 +344,8 @@ figure {
 .area-list button:hover {
   background: #eff0e8;
 }
-.area-number {
-  font:
-    italic 16px Georgia,
-    serif;
-  color: #89917e;
-}
 .area-list strong {
-  font:
-    500 22px "Noto Serif JP",
-    serif;
+  font: 500 22px "Noto Sans JP", sans-serif;
   display: block;
 }
 .area-list small {
@@ -494,9 +447,7 @@ figure {
   gap: 14px;
 }
 .restaurant-title h3 {
-  font:
-    500 21px/1.6 "Noto Serif JP",
-    serif;
+  font: 500 21px/1.6 "Noto Sans JP", sans-serif;
 }
 .restaurant-title > svg {
   flex-shrink: 0;
@@ -576,12 +527,6 @@ figure {
   border-bottom: 0;
   padding-bottom: 0;
 }
-.planning-inner li > span {
-  font:
-    italic 20px Georgia,
-    serif;
-  color: #7a886e;
-}
 .planning-inner h3 {
   font-size: 14px;
   font-weight: 500;
@@ -617,9 +562,7 @@ figure {
   padding: 48px 0 28px;
 }
 .page-heading h1 {
-  font:
-    500 32px/1.7 "Noto Serif JP",
-    serif;
+  font: 500 32px/1.7 "Noto Sans JP", sans-serif;
   margin-top: 10px;
 }
 .page-heading > p:last-child {
@@ -746,9 +689,7 @@ figure {
   font-size: 12px;
 }
 .results-heading strong {
-  font:
-    30px Georgia,
-    serif;
+  font-size: 30px;
 }
 .results-heading p > span {
   font-size: 10px;
@@ -792,9 +733,7 @@ figure {
   border-bottom: 1px solid #dce3d1;
 }
 .about-copy h2 {
-  font:
-    500 23px "Noto Serif JP",
-    serif;
+  font: 500 23px "Noto Sans JP", sans-serif;
   margin-bottom: 18px;
 }
 .about-copy p,
@@ -829,12 +768,10 @@ figure {
   position: relative;
 }
 .dialog-content h2 {
-  font:
-    24px "Noto Serif JP",
-    serif;
+  font: 24px "Noto Sans JP", sans-serif;
   margin: 14px 0 24px;
 }
-.dialog-content > p:not(.eyebrow) {
+.dialog-content > p {
   font-size: 12px;
   line-height: 1.9;
   margin-bottom: 22px;
@@ -973,7 +910,6 @@ figure {
   }
   .section-heading .text-link {
     font-size: 10px;
-    margin-top: 33px;
     white-space: nowrap;
   }
   .area-list {
@@ -994,7 +930,7 @@ figure {
     display: inline;
     margin-left: 16px;
   }
-  .area-list button > span:nth-child(2) {
+  .area-list button > span {
     display: flex;
     align-items: baseline;
     flex-wrap: wrap;
@@ -1031,9 +967,6 @@ figure {
   .footer-inner {
     gap: 14px;
     padding-block: 26px;
-  }
-  .footer-inner p {
-    display: none;
   }
   .footer-inner > span:last-child {
     width: 100%;
@@ -1145,17 +1078,12 @@ figure {
   align-items: center;
 }
 .detail-heading h1 {
-  font:
-    500 34px/1.7 "Noto Serif JP",
-    serif;
+  font: 500 34px/1.7 "Noto Sans JP", sans-serif;
   margin: 14px 0 5px;
 }
 .detail-name-en {
-  font:
-    14px Georgia,
-    serif;
+  font-size: 14px;
   color: #7d876f;
-  letter-spacing: 0.04em;
 }
 .detail-heading figure {
   position: relative;
@@ -1220,12 +1148,10 @@ figure {
 .detail-section h2,
 .detail-aside h2,
 .review-section h2 {
-  font:
-    500 22px "Noto Serif JP",
-    serif;
+  font: 500 22px "Noto Sans JP", sans-serif;
   margin: 8px 0 22px;
 }
-.detail-section > p:not(.eyebrow):not(.sample-caption) {
+.detail-section > p:not(.sample-caption) {
   font-size: 13px;
   line-height: 2;
   color: #6a7a5d;

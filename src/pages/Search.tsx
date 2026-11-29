@@ -7,7 +7,7 @@ import {
 } from "lucide-react";
 import type { Page } from "../types";
 import { filterRestaurants, type SearchParams } from "../lib/search";
-import { restaurants } from "../data/mockData";
+import { useRestaurants } from "../hooks/useRestaurants";
 import { useSavedRestaurants } from "../hooks/useSavedRestaurants";
 import RestaurantCard from "../components/RestaurantCard";
 import SampleNotice from "../components/SampleNotice";
@@ -16,12 +16,15 @@ interface SearchProps {
   onChange: (params: SearchParams) => void;
   onNavigate: (page: Page, id?: string, params?: SearchParams) => void;
 }
-const options = (key: "region" | "genre" | "privateRoomType") => [
-  ...new Set(restaurants.map((restaurant) => restaurant[key])),
-];
 export default function Search({ params, onChange, onNavigate }: SearchProps) {
   const [expanded, setExpanded] = useState(true);
   const { savedIds, storageWarning } = useSavedRestaurants();
+  const listing = useRestaurants();
+  const restaurants = listing?.restaurants ?? [];
+  const isSample = listing?.source === "sample";
+  const options = (key: "region" | "genre" | "privateRoomType") => [
+    ...new Set(restaurants.map((restaurant) => restaurant[key])),
+  ];
   const results = filterRestaurants(restaurants, params, savedIds);
   const update = (key: keyof SearchParams, value: string) =>
     onChange({
@@ -91,11 +94,10 @@ export default function Search({ params, onChange, onNavigate }: SearchProps) {
   return (
     <div className="page-width search-page">
       <div className="page-heading">
-        <p className="eyebrow">FIND YOUR TABLE</p>
-        <h1>会食の条件から探す。</h1>
-        <p>候補を保存して、一席ずつ確かめる。</p>
+        <h1>条件で会食のお店を探す</h1>
+        <p>個室・予算・時間帯などで絞り込み、気になるお店を保存して詳細を確認できます。</p>
       </div>
-      <SampleNotice compact />
+      {isSample && <SampleNotice compact />}
       <section className="search-panel" aria-label="検索条件">
         <div className="search-toolbar">
           <label className="search-input">
@@ -182,7 +184,7 @@ export default function Search({ params, onChange, onNavigate }: SearchProps) {
         )}
       </section>
       <p className="filter-explainer">
-        予算・時間帯の絞り込みはサンプルの目安金額・営業時間に基づきます。空席検索ではありません。候補はこのブラウザに保存されます。
+        予算・時間帯の絞り込みは{isSample ? "サンプルの" : "掲載情報の"}目安金額・営業時間に基づきます。空席検索ではありません。候補はこのブラウザに保存されます。
       </p>
       {storageWarning && (
         <p role="status" className="sample-notice">
@@ -191,8 +193,12 @@ export default function Search({ params, onChange, onNavigate }: SearchProps) {
       )}
       <div className="results-heading">
         <p role="status" aria-live="polite">
-          <strong>{results.length}</strong> 店{" "}
-          <span> / 掲載サンプル {restaurants.length} 店</span>
+          {listing ? (
+            <>
+              <strong>{results.length}</strong> 店{" "}
+              <span> / {isSample ? "掲載サンプル" : "掲載店舗"} {restaurants.length} 店</span>
+            </>
+          ) : "店舗を読み込み中…"}
         </p>
         <label>
           並び替え
@@ -207,12 +213,13 @@ export default function Search({ params, onChange, onNavigate }: SearchProps) {
           </select>
         </label>
       </div>
-      {results.length ? (
+      {listing && (results.length ? (
         <div className="restaurant-grid">
           {results.map((restaurant) => (
             <RestaurantCard
               key={restaurant.id}
               restaurant={restaurant}
+              isSample={isSample}
               onClick={(id) => onNavigate("detail", id, params)}
             />
           ))}
@@ -223,18 +230,20 @@ export default function Search({ params, onChange, onNavigate }: SearchProps) {
           <h2>
             {params.saved === "1" && savedIds.length === 0
               ? "候補はまだ保存されていません。"
-              : "条件に合うお店が見つかりませんでした。"}
+              : restaurants.length === 0
+                ? "掲載店舗は0件です。"
+                : "条件に合うお店が見つかりませんでした。"}
           </h2>
           <p>
             {params.saved === "1" && savedIds.length === 0
               ? "お店の写真の右上にある保存ボタンで、候補に追加できます。"
-              : "掲載サンプルは6店です。キーワードや条件を少し広げてみてください。"}
+              : restaurants.length > 0 && "キーワードや条件を少し広げてみてください。"}
           </p>
           <button className="primary-button" onClick={() => onChange({})}>
             すべてのお店を見る
           </button>
         </div>
-      )}
+      ))}
     </div>
   );
 }

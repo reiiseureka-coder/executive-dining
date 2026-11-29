@@ -5,10 +5,12 @@ interface RestaurantCardProps {
   restaurant: Restaurant;
   onClick: (id: string) => void;
   featured?: boolean;
+  isSample?: boolean;
 }
 export default function RestaurantCard({
   restaurant,
   onClick,
+  isSample = true,
 }: RestaurantCardProps) {
   const { savedIds, toggleSaved } = useSavedRestaurants();
   const saved = savedIds.includes(restaurant.id);
@@ -20,16 +22,18 @@ export default function RestaurantCard({
           onClick={() => onClick(restaurant.id)}
           aria-label={`${restaurant.name}の詳細を見る`}
         >
-          <img
-            src={restaurant.imageUrl}
-            alt={`${restaurant.genre}のイメージ写真（店舗の実写ではありません）`}
-            loading="lazy"
-            onError={(event) => {
-              event.currentTarget.style.opacity = "0";
-            }}
-          />
+          {restaurant.imageUrl && (
+            <img
+              src={restaurant.imageUrl}
+              alt={`${restaurant.genre}のイメージ写真（店舗の実写ではありません）`}
+              loading="lazy"
+              onError={(event) => {
+                event.currentTarget.style.opacity = "0";
+              }}
+            />
+          )}
         </button>
-        <span className="image-caption">イメージ写真</span>
+        {restaurant.imageUrl && <span className="image-caption">イメージ写真</span>}
         <button
           className={`save-button ${saved ? "is-saved" : ""}`}
           onClick={() => toggleSaved(restaurant.id)}
@@ -57,10 +61,12 @@ export default function RestaurantCard({
         <div className="restaurant-facts">
           <span>{restaurant.privateRoomType}</span>
           <span>
-            目安 ¥{restaurant.avgPricePerPerson.toLocaleString()} / 人
+            {restaurant.avgPricePerPerson === null
+              ? "予算未掲載"
+              : `目安 ¥${restaurant.avgPricePerPerson.toLocaleString()} / 人`}
           </span>
         </div>
-        <p className="sample-caption">店舗情報・予算はサンプル</p>
+        {isSample && <p className="sample-caption">店舗情報・予算はサンプル</p>}
       </div>
     </article>
   );

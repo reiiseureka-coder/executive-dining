@@ -9,22 +9,19 @@ export default function About({
   return (
     <div className="page-width about-page">
       <div className="page-heading">
-        <p className="eyebrow">ABOUT EXECUTIVE DINING</p>
-        <h1>会食の店選びを、丁寧に。</h1>
-        <p>料理だけでなく、会話をする場所としてお店を考える。</p>
+        <h1>Executive Diningについて</h1>
+        <p>会食のお店を選ぶときは、料理に加えて会話に適した場所かも考えます。</p>
       </div>
       <SampleNotice />
       <div className="about-copy">
         <section>
-          <h2>一席を選ぶために</h2>
+          <h2>会食のお店を選ぶ条件</h2>
           <p>
-            予算、個室、アクセス。会食では、おいしい料理と同じくらい大切な条件があります。Executive
-            Dining
-            は、条件を整理しながら候補を探すためのサービスを目指しています。
+            会食ではおいしい料理と同じくらい、予算・個室・アクセスも大切です。Executive Diningは条件を整理しながら候補を探すためのサービスを目指しています。
           </p>
         </section>
         <section>
-          <h2>いま使えること</h2>
+          <h2>利用できる機能</h2>
           <ul>
             <li>
               店名・エリア・料理からの検索と、個室・予算・時間帯の絞り込み
@@ -39,7 +36,7 @@ export default function About({
           </ul>
         </section>
         <section>
-          <h2>掲載情報と、準備中の機能</h2>
+          <h2>掲載情報と準備中の機能</h2>
           <p>
             現在は6店のサンプルデータを使用しています。店舗名が実在していても、写真はイメージであり、価格・個室設備・営業時間・評価・口コミは取材や実体験に基づく情報ではありません。店舗による掲載承認や提携を示すものでもありません。
           </p>
@@ -48,7 +45,7 @@ export default function About({
           </p>
         </section>
         <section>
-          <h2>予約の前に</h2>
+          <h2>予約前に確認すること</h2>
           <p>
             最新の価格やコース、個室の条件、アレルギー対応、キャンセル規定を公式サイトまたは店舗に直接ご確認ください。個室という表記だけで、防音性や機密性が保証されるものではありません。
           </p>

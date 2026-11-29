@@ -5,7 +5,7 @@ export default function SampleNotice({
 }) {
   return (
     <aside className="sample-notice">
-      <span className="eyebrow">PREVIEW</span>
+      <span className="sample-notice-label">プレビュー</span>
       <p>
         {compact
           ? "掲載情報・写真・評価はサンプルです。ご予約には利用できません。"

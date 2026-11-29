@@ -1,9 +1,9 @@
 export interface BusinessSpecs {
-  serviceQuality: number;   // 接客の洗練さ (1-5)
-  quietness: number;        // 静かさ (1-5)
-  accessEase: number;       // アクセス (1-5)
-  confidentiality: number;  // 機密性 (1-5)
-  ambiance: number;         // 雰囲気・格式 (1-5)
+  serviceQuality: number | null;   // 接客の洗練さ (1-5)
+  quietness: number | null;        // 静かさ (1-5)
+  accessEase: number | null;       // アクセス (1-5)
+  confidentiality: number | null;  // 機密性 (1-5)
+  ambiance: number | null;         // 雰囲気・格式 (1-5)
 }
 
 export interface Restaurant {
@@ -19,9 +19,9 @@ export interface Restaurant {
   privateRoomDetail: string;
   courseType: string;
   priceRange: string;
-  avgPricePerPerson: number;
-  avgRating: number;
-  reviewCount: number;
+  avgPricePerPerson: number | null;
+  avgRating: number | null;
+  reviewCount: number | null;
   businessSpecs: BusinessSpecs;
   overallBusinessScore: number; // 1-100
   serviceLevel: number;         // 接客レベル ⭐️ 1-5
@@ -39,9 +39,9 @@ export interface Restaurant {
   parkingAvailable: boolean;
   taxiEase: number; // タクシーの捕まえやすさ (1-5)
   dressCode: string;
-  reservationStatus: '可能' | '不可能' | '要予約';
+  reservationStatus: '可能' | '不可能' | '要予約' | null;
   reservationUrl?: string;
-  smokingPolicy: '喫煙可' | '喫煙室あり' | '禁煙';
+  smokingPolicy: '喫煙可' | '喫煙室あり' | '禁煙' | null;
   createdAt: string;
 }
 
