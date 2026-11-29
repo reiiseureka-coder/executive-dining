@@ -127,7 +127,6 @@ export default function Header({ currentPage, onNavigate }: HeaderProps) {
           >
             <X size={22} />
           </button>
-          <p className="eyebrow">EXECUTIVE DINING</p>
           <h2 id="dialog-title">
             {modal === "menu" ? "メニュー" : user ? "アカウント" : "ログイン"}
           </h2>

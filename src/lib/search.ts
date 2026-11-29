@@ -19,7 +19,7 @@ export const normalize = (value: string) =>
     .toLocaleLowerCase("ja")
     .trim();
 
-// Meal filters use listed sample opening hours, not an unrelated keyword match.
+// Meal filters use listed opening hours, not an unrelated keyword match.
 export function servesMeal(restaurant: Restaurant, meal?: string): boolean {
   if (!meal) return true;
   const starts = Array.from(
@@ -62,16 +62,17 @@ export function filterRestaurants(
       (!params.privateRoom ||
         restaurant.privateRoomType === params.privateRoom) &&
       (!params.budget ||
-        restaurant.avgPricePerPerson <= Number(params.budget)) &&
+        (restaurant.avgPricePerPerson !== null &&
+          restaurant.avgPricePerPerson <= Number(params.budget))) &&
       servesMeal(restaurant, params.meal) &&
       (params.saved !== "1" || savedIds.includes(restaurant.id))
     );
   });
   return filtered.sort((a, b) => {
     if (params.sort === "price_asc")
-      return a.avgPricePerPerson - b.avgPricePerPerson;
+      return (a.avgPricePerPerson ?? Infinity) - (b.avgPricePerPerson ?? Infinity);
     if (params.sort === "price_desc")
-      return b.avgPricePerPerson - a.avgPricePerPerson;
+      return (b.avgPricePerPerson ?? -Infinity) - (a.avgPricePerPerson ?? -Infinity);
     if (params.sort === "name") return a.name.localeCompare(b.name, "ja");
     return 0;
   });

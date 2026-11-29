@@ -7,6 +7,7 @@ import Header from "./components/Header";
 import Home from "./pages/Home";
 import Search from "./pages/Search";
 import Detail from "./pages/Detail";
+import { useAdminAccess } from "./hooks/useAdminAccess";
 import Admin from "./pages/Admin";
 import About from "./pages/About";
 export type { SearchParams } from "./lib/search";
@@ -19,6 +20,11 @@ function subscribe(callback: () => void) {
   };
 }
 export default function App() {
+  return <AuthProvider><Site /></AuthProvider>;
+}
+
+function Site() {
+  const adminAccess = useAdminAccess();
   const hash = useSyncExternalStore(
     subscribe,
     () => window.location.hash,
@@ -54,12 +60,12 @@ export default function App() {
       search: "お店を探す",
       detail: "店舗情報",
       about: "このサービスについて",
-      admin: "掲載店登録",
+      admin: "店舗管理",
     };
     document.title = `${labels[route.page]} | Executive Dining`;
   }, [route.page]);
   return (
-    <AuthProvider>
+    <>
       <a
         className="skip-link"
         href="#main-content"
@@ -91,18 +97,22 @@ export default function App() {
             onNavigate={handleNavigate}
           />
         )}
-        {route.page === "admin" && <Admin />}
+        {route.page === "admin" && (adminAccess === "allowed" ? <Admin /> : (
+          <p className="page-width py-8" role="status">
+            {adminAccess === "loading" ? "運営権限を確認中です。" : adminAccess === "failed"
+              ? "運営権限を確認できませんでした。" : "管理画面を利用するには運営アカウントでログインしてください。"}
+          </p>
+        ))}
         {route.page === "about" && <About onNavigate={handleNavigate} />}
       </main>
       <footer className="site-footer">
         <div className="page-width footer-inner">
           <span className="wordmark">EXECUTIVE DINING</span>
-          <p>会食の店選びを、丁寧に。</p>
           <a href="#/about">掲載情報について</a>
-          <a href="#/admin">掲載情報の下書き</a>
+          {adminAccess === "allowed" && <a href="#/admin">店舗管理</a>}
           <span>© {new Date().getFullYear()} Executive Dining</span>
         </div>
       </footer>
-    </AuthProvider>
+    </>
   );
 }

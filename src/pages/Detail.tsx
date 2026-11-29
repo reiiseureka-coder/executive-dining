@@ -9,7 +9,8 @@ import {
   Lock,
 } from "lucide-react";
 import type { Page } from "../types";
-import { restaurants, reviews as allReviews } from "../data/mockData";
+import { reviews as allReviews } from "../data/mockData";
+import { useRestaurants } from "../hooks/useRestaurants";
 import { useSavedRestaurants } from "../hooks/useSavedRestaurants";
 import { readDraft } from "../lib/drafts";
 import SampleNotice from "../components/SampleNotice";
@@ -35,9 +36,11 @@ const specLabels = {
   ambiance: "雰囲気",
 };
 export default function Detail({ restaurantId, onNavigate }: DetailProps) {
-  const restaurant = restaurants.find((entry) => entry.id === restaurantId);
+  const listing = useRestaurants();
+  const isSample = listing?.source === "sample";
+  const restaurant = listing?.restaurants.find((entry) => entry.id === restaurantId);
   const reviews = allReviews.filter(
-    (entry) => entry.restaurantId === restaurantId,
+    (entry) => isSample && entry.restaurantId === restaurantId,
   );
   const { savedIds, toggleSaved, storageWarning } = useSavedRestaurants();
   const draftKey = `executive-dining:review-draft:${restaurantId}`;
@@ -45,6 +48,10 @@ export default function Detail({ restaurantId, onNavigate }: DetailProps) {
   const [tab, setTab] = useState<"info" | "reviews" | "write">("info");
   const [feedback, setFeedback] = useState("");
   const [error, setError] = useState("");
+  if (!listing)
+    return (
+      <p className="page-width empty-state" role="status">店舗を読み込み中…</p>
+    );
   if (!restaurant)
     return (
       <div className="page-width empty-state">
@@ -108,7 +115,7 @@ export default function Detail({ restaurantId, onNavigate }: DetailProps) {
           {saved ? "候補に保存済み" : "候補に保存"}
         </button>
       </div>
-      <SampleNotice />
+      {isSample && <SampleNotice />}
       {storageWarning && (
         <p role="status" className="form-error">
           {storageWarning}
@@ -116,7 +123,7 @@ export default function Detail({ restaurantId, onNavigate }: DetailProps) {
       )}
       <section className="detail-heading">
         <div>
-          <p className="eyebrow">
+          <p className="restaurant-kicker">
             {restaurant.genre} / {restaurant.area}
           </p>
           <h1>{restaurant.name}</h1>
@@ -127,25 +134,31 @@ export default function Detail({ restaurantId, onNavigate }: DetailProps) {
           </p>
           <div className="detail-summary">
             <span>
-              <small>個室の例</small>
+              <small>{isSample ? "個室の例" : "個室"}</small>
               {restaurant.privateRoomType}
             </span>
             <span>
-              <small>予算目安の例 / 人</small>¥
-              {restaurant.avgPricePerPerson.toLocaleString()}
+              <small>{isSample ? "予算目安の例 / 人" : "予算目安 / 人"}</small>
+              {restaurant.avgPricePerPerson === null
+                ? "未掲載"
+                : `¥${restaurant.avgPricePerPerson.toLocaleString()}`}
             </span>
           </div>
-          <p className="sample-caption">
-            価格・設備はサンプルで、現在の営業情報ではありません。
-          </p>
+          {isSample && (
+            <p className="sample-caption">
+              価格・設備はサンプルで、現在の営業情報ではありません。
+            </p>
+          )}
         </div>
-        <figure>
-          <img
-            src={restaurant.imageUrl}
-            alt={`${restaurant.genre}のイメージ写真。店舗の実写ではありません。`}
-          />
-          <figcaption>イメージ写真</figcaption>
-        </figure>
+        {restaurant.imageUrl && (
+          <figure>
+            <img
+              src={restaurant.imageUrl}
+              alt={`${restaurant.genre}のイメージ写真。店舗の実写ではありません。`}
+            />
+            <figcaption>イメージ写真</figcaption>
+          </figure>
+        )}
       </section>
       <nav className="detail-tabs" aria-label="店舗詳細メニュー">
         {[
@@ -166,15 +179,14 @@ export default function Detail({ restaurantId, onNavigate }: DetailProps) {
         <div className="detail-columns">
           <div className="detail-main">
             <section className="detail-section">
-              <p className="eyebrow">SAMPLE PROFILE</p>
-              <h2>お店について</h2>
+              <h2>店舗紹介</h2>
               <p>{restaurant.description}</p>
               <p className="sample-caption">
                 説明文は動作確認用の例です。実店舗による掲載承認や取材に基づく情報ではありません。
               </p>
             </section>
             <section className="detail-section">
-              <h2>会食の条件</h2>
+              <h2>個室・コース・営業時間など</h2>
               <dl className="details-list">
                 {[
                   ["個室", restaurant.privateRoomDetail],
@@ -184,37 +196,48 @@ export default function Detail({ restaurantId, onNavigate }: DetailProps) {
                   ["支払い", restaurant.paymentMethods.join("・")],
                   ["服装", restaurant.dressCode],
                   ["喫煙", restaurant.smokingPolicy],
+                  ["予約", restaurant.reservationStatus],
                   ["営業時間", restaurant.openHours],
                   ["定休日", restaurant.closedDays],
                   ["住所", restaurant.address],
                 ].map(([label, value]) => (
                   <div key={label}>
                     <dt>{label}</dt>
-                    <dd>{value}</dd>
+                    <dd>{value || "未掲載"}</dd>
                   </div>
                 ))}
               </dl>
               <p className="sample-caption">
-                この欄の情報はすべてサンプルです。店舗の公式情報で再確認してください。
+                {isSample && "この欄の情報はすべてサンプルです。"}店舗の公式情報で再確認してください。
               </p>
             </section>
             <section className="detail-section">
-              <h2>評価の表示例</h2>
-              <p className="sample-caption">
-                実際の利用者評価ではありません。店舗間の優劣を示すものではありません。
-              </p>
+              <h2>{isSample ? "評価の表示例" : "評価"}</h2>
+              {!isSample && (
+                <p>
+                  平均評価 {restaurant.avgRating ?? "未掲載"} / 口コミ{" "}
+                  {restaurant.reviewCount === null ? "未掲載" : `${restaurant.reviewCount} 件`}
+                </p>
+              )}
+              {isSample && (
+                <p className="sample-caption">
+                  実際の利用者評価ではありません。店舗間の優劣を示すものではありません。
+                </p>
+              )}
               <div className="sample-scores">
                 {Object.entries(restaurant.businessSpecs).map(
                   ([key, value]) => (
                     <div key={key}>
                       <span>{specLabels[key as keyof typeof specLabels]}</span>
-                      <meter
-                        min={0}
-                        max={5}
-                        value={value}
-                        aria-label={`${specLabels[key as keyof typeof specLabels]}のサンプル評価`}
-                      />
-                      <span>{value} / 5</span>
+                      {value !== null && (
+                        <meter
+                          min={0}
+                          max={5}
+                          value={value}
+                          aria-label={`${specLabels[key as keyof typeof specLabels]}の評価`}
+                        />
+                      )}
+                      <span>{value === null ? "未掲載" : `${value} / 5`}</span>
                     </div>
                   ),
                 )}
@@ -222,8 +245,8 @@ export default function Detail({ restaurantId, onNavigate }: DetailProps) {
             </section>
           </div>
           <aside className="detail-aside">
-            <h2>予約前の確認メモ</h2>
-            <p>サンプルから探した候補は、公式情報で条件を確かめてから。</p>
+            <h2>予約前に店舗へ確認すること</h2>
+            <p>店舗の公式情報で条件を確かめてください。</p>
             <ul>
               {[
                 "人数・日時と個室の空き",

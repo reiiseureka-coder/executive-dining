@@ -1,0 +1,216 @@
+import { reviews } from '../data/mockData.ts';
+import type { Restaurant } from '../types/index.ts';
+import { getRestaurants, RESTAURANT_COLUMNS, toRestaurant, type RestaurantRow } from './restaurants.ts';
+import { supabase } from './supabase.ts';
+
+export type Status = 'draft' | 'published' | 'withdrawn';
+export const statusLabels: Record<Status, string> = {
+  draft: '下書き', published: '公開中', withdrawn: '取り下げ',
+};
+
+export type RestaurantForm = Omit<Restaurant, 'id' | 'avgRating' | 'reviewCount' | 'overallBusinessScore' | 'createdAt'> & {
+  receiptAvailable: boolean | null;
+};
+
+export type InitialInfo = {
+  id: string;
+  restaurant_id: string;
+  summary: string;
+  source_service: string;
+  source_checked_on: string;
+};
+export type InitialInfoFields = Omit<InitialInfo, 'id' | 'restaurant_id'>;
+
+export type AdminRestaurant = {
+  restaurant: Restaurant;
+  status: Status;
+  updatedAt: string | null;
+  receiptAvailable: boolean | null;
+  publishedReviewCount: number;
+  initialInfo: InitialInfo[];
+};
+type AdminRow = RestaurantRow & {
+  status: Status;
+  updated_at: string | null;
+  receipt_available: boolean | null;
+};
+const columns = `${RESTAURANT_COLUMNS},status,updated_at,receipt_available`;
+const infoColumns = 'id,restaurant_id,summary,source_service,source_checked_on';
+const storageKey = 'executive-dining:admin-restaurants:v1';
+
+export function filterRestaurants(rows: AdminRestaurant[], name: string, status: string, area: string) {
+  const query = name.trim().normalize('NFKC').toLowerCase();
+  return rows.filter(({ restaurant, status: rowStatus }) =>
+    restaurant.name.normalize('NFKC').toLowerCase().includes(query)
+    && (!status || rowStatus === status)
+    && (!area || restaurant.area === area),
+  );
+}
+
+export function initialInfoVisibility(row: AdminRestaurant) {
+  if (!row.initialInfo.length) return '未登録';
+  return row.status === 'published' && row.publishedReviewCount < 3 ? '表示中' : '非表示';
+}
+
+export function missingRestaurantFields(form: RestaurantForm) {
+  const required = {
+    name: '店舗名（日本語）', genre: '料理ジャンル', region: '地方',
+    area: 'エリア', address: '住所', nearestStation: '最寄り駅',
+    privateRoomType: '個室タイプ', priceRange: '価格帯（表示用）',
+  } as const;
+  return (Object.keys(required) as (keyof typeof required)[])
+    .filter((key) => !form[key].trim())
+    .map((key) => required[key]);
+}
+
+async function pages<T>(query: (from: number, to: number) => PromiseLike<{ data: T[] | null; error: unknown }>) {
+  const rows: T[] = [];
+  for (;;) {
+    const { data, error } = await query(rows.length, rows.length + 99);
+    if (error || !data) throw new Error('管理データを取得できませんでした。');
+    if (!data.length) return rows;
+    rows.push(...data);
+  }
+}
+
+function fromRow(row: AdminRow, publishedReviewCount = 0, initialInfo: InitialInfo[] = []): AdminRestaurant {
+  return {
+    restaurant: toRestaurant(row), status: row.status, updatedAt: row.updated_at,
+    receiptAvailable: row.receipt_available, publishedReviewCount, initialInfo,
+  };
+}
+
+export async function loadAdminRestaurants(client = supabase, storage?: Storage): Promise<AdminRestaurant[]> {
+  if (!client) {
+    try {
+      const stored = JSON.parse((storage ?? globalThis.localStorage)?.getItem(storageKey) ?? 'null');
+      if (Array.isArray(stored)) return stored;
+    } catch {
+      // Use samples if browser storage is unavailable.
+    }
+    const { restaurants } = await getRestaurants(null);
+    return restaurants.map((restaurant) => ({
+      restaurant, status: 'published', updatedAt: null, receiptAvailable: null,
+      publishedReviewCount: reviews.filter((review) => review.restaurantId === restaurant.id).length,
+      initialInfo: [],
+    }));
+  }
+
+  const [rows, publishedReviews, info] = await Promise.all([
+    pages((from, to) => client.from('restaurants').select(columns).order('id')
+      .range(from, to).overrideTypes<AdminRow[], { merge: false }>()),
+    pages((from, to) => client.from('reviews').select('restaurant_id').eq('status', 'published')
+      .order('id').range(from, to).overrideTypes<{ restaurant_id: string | null }[], { merge: false }>()),
+    pages((from, to) => client.from('restaurant_initial_info').select(infoColumns)
+      .order('created_at').order('id').range(from, to).overrideTypes<InitialInfo[], { merge: false }>()),
+  ]);
+  const counts = new Map<string, number>();
+  const infoByRestaurant = new Map<string, InitialInfo[]>();
+  for (const { restaurant_id: id } of publishedReviews) {
+    if (id) counts.set(id, (counts.get(id) ?? 0) + 1);
+  }
+  for (const item of info) {
+    const list = infoByRestaurant.get(item.restaurant_id) ?? [];
+    list.push(item);
+    infoByRestaurant.set(item.restaurant_id, list);
+  }
+  return rows.map((row) => fromRow(row, counts.get(row.id), infoByRestaurant.get(row.id)));
+}
+
+async function saveRestaurantRow(
+  rows: AdminRestaurant[], row: AdminRestaurant | undefined, status: Status,
+  form: RestaurantForm | undefined, client: typeof supabase, storage?: Storage,
+) {
+  const id = row?.restaurant.id ?? crypto.randomUUID();
+  if (form) form = { ...form, name: form.name.trim(), area: form.area.trim() };
+  let saved: AdminRestaurant;
+  if (client) {
+    const values = form ? {
+      name: form.name, name_en: form.nameEn, genre: form.genre, region: form.region,
+      area: form.area, address: form.address, nearest_station: form.nearestStation,
+      private_room_type: form.privateRoomType, private_room_detail: form.privateRoomDetail,
+      course_type: form.courseType, price_range: form.priceRange, avg_price_per_person: form.avgPricePerPerson,
+      business_specs: form.businessSpecs, service_level: form.serviceLevel || null,
+      drink_all_inclusive: form.drinkAllInclusive, payment_methods: form.paymentMethods,
+      tags: form.tags, image_url: form.imageUrl, description: form.description,
+      recommended_for: form.recommendedFor, tel: form.tel, open_hours: form.openHours,
+      closed_days: form.closedDays, capacity: form.capacity, private_room_capacity: form.privateRoomCapacity,
+      parking_available: form.parkingAvailable, taxi_ease: form.taxiEase || null, dress_code: form.dressCode,
+      reservation_status: form.reservationStatus ?? null, reservation_required: form.reservationStatus === '要予約',
+      reservation_url: form.reservationUrl || null, smoking_policy: form.smokingPolicy ?? null,
+      receipt_available: form.receiptAvailable,
+    } : {};
+    let query = row
+      ? client.from('restaurants').update({ ...values, status }).eq('id', id).eq('status', row.status)
+      : client.from('restaurants').insert({ ...values, id, status });
+    if (row) {
+      query = row.updatedAt
+        ? query.eq('updated_at', row.updatedAt)
+        : query.is('updated_at', null);
+    }
+    const { data, error } = await query.select(columns).single().overrideTypes<AdminRow, { merge: false }>();
+    if (error || !data) throw new Error('店舗を保存できませんでした。最新の状態を確認してください。');
+    saved = fromRow(data, row?.publishedReviewCount, row?.initialInfo);
+  } else {
+    const updatedAt = new Date().toISOString();
+    if (form) {
+      const { receiptAvailable, ...fields } = form;
+      saved = {
+        restaurant: { ...row?.restaurant, ...fields, id, avgRating: row?.restaurant.avgRating ?? 0,
+          reviewCount: row?.restaurant.reviewCount ?? 0, overallBusinessScore: row?.restaurant.overallBusinessScore ?? 0,
+          createdAt: row?.restaurant.createdAt ?? updatedAt },
+        status, updatedAt, receiptAvailable,
+        publishedReviewCount: row?.publishedReviewCount ?? 0, initialInfo: row?.initialInfo ?? [],
+      };
+    } else if (row) {
+      saved = { ...row, status, updatedAt };
+    } else {
+      throw new Error('店舗情報がありません。');
+    }
+  }
+  const next = row ? rows.map((item) => item.restaurant.id === id ? saved : item) : [...rows, saved];
+  if (!client) (storage ?? globalThis.localStorage).setItem(storageKey, JSON.stringify(next));
+  return { rows: next, saved };
+}
+
+export function saveAdminRestaurant(
+  rows: AdminRestaurant[], row: AdminRestaurant | undefined, form: RestaurantForm, status: Status,
+  client = supabase, storage?: Storage,
+) {
+  return saveRestaurantRow(rows, row, status, form, client, storage);
+}
+
+export async function changeRestaurantStatus(
+  rows: AdminRestaurant[], row: AdminRestaurant, confirm: (message: string) => boolean,
+  client = supabase, storage?: Storage,
+) {
+  if (row.status === 'withdrawn') return rows;
+  const status = row.status === 'published' ? 'draft' : 'published';
+  if (!confirm(`「${row.restaurant.name}」を${statusLabels[status]}に切り替えますか？`)) return rows;
+  if (status === 'published') {
+    const missing = missingRestaurantFields({ ...row.restaurant, receiptAvailable: row.receiptAvailable });
+    if (missing.length) throw new Error(`編集フォームで入力してください。${missing.join('、')}`);
+  }
+  return (await saveRestaurantRow(rows, row, status, undefined, client, storage)).rows;
+}
+
+export async function saveInitialInfo(
+  rows: AdminRestaurant[], row: AdminRestaurant, info: InitialInfoFields, id?: string,
+  client = supabase, storage?: Storage,
+) {
+  const record = { ...info, id: id ?? crypto.randomUUID(), restaurant_id: row.restaurant.id };
+  if (client) {
+    const query = id
+      ? client.from('restaurant_initial_info').update(info).eq('id', id).eq('restaurant_id', record.restaurant_id)
+      : client.from('restaurant_initial_info').insert(record);
+    const { data, error } = await query.select('id').single();
+    if (error || !data) throw new Error('初期情報を保存できませんでした。');
+  }
+  const next = rows.map((item) => item.restaurant.id === record.restaurant_id ? {
+    ...item, initialInfo: id
+      ? item.initialInfo.map((entry) => entry.id === id ? record : entry)
+      : [...item.initialInfo, record],
+  } : item);
+  if (!client) (storage ?? globalThis.localStorage).setItem(storageKey, JSON.stringify(next));
+  return next;
+}
