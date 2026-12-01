@@ -184,7 +184,7 @@ export default function Search({ params, onChange, onNavigate }: SearchProps) {
         )}
       </section>
       <p className="filter-explainer">
-        予算・時間帯の絞り込みは{isSample ? "サンプルの" : "掲載情報の"}目安金額・営業時間に基づきます。空席検索ではありません。候補はこのブラウザに保存されます。
+        予算・時間帯の絞り込みは{isSample ? "サンプルの" : "掲載情報の"}目安金額・営業時間に基づきます。空席検索ではありません。候補はこのブラウザ内に保存されます。
       </p>
       {storageWarning && (
         <p role="status" className="sample-notice">

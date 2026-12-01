@@ -55,7 +55,7 @@ export default function Detail({ restaurantId, onNavigate }: DetailProps) {
   if (!restaurant)
     return (
       <div className="page-width empty-state">
-        <h1>店舗が見つかりませんでした。</h1>
+        <h1>店舗が見つかりませんでした</h1>
         <p>URLをご確認いただくか、お店の一覧から探してください。</p>
         <button className="primary-button" onClick={() => onNavigate("search")}>
           お店の一覧へ
