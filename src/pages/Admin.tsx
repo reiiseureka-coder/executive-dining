@@ -133,7 +133,7 @@ export default function Admin() {
           {notice && <p role="status">{notice}</p>}
           {!rows ? (error ? (
             <button type="button" className={button} onClick={() => { setError(''); setLoadAttempt(loadAttempt + 1); }}>再読み込み</button>
-          ) : <p role="status">店舗一覧を読み込み中です。</p>) : editor ? (
+          ) : <p role="status">店舗一覧を読み込み中…</p>) : editor ? (
             <>
               <button type="button" className={button} disabled={busy} onClick={() => openEditor()}>一覧に戻る</button>
               <h2 className="text-xl">{selected ? `${selected.restaurant.name}の編集` : '店舗の新規登録'}</h2>

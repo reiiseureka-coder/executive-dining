@@ -62,7 +62,7 @@ export default function Home({ onNavigate }: HomeProps) {
                 onNavigate("search", undefined, { budget: "20000" })
               }
             >
-              2万円以内
+              20,000円以内
             </button>
             <button
               onClick={() => onNavigate("search", undefined, { meal: "lunch" })}
