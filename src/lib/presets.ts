@@ -46,7 +46,7 @@ export const purposePresets: PurposePreset[] = [
     // 掲載店の大半が完全個室のため、個室の最小人数でも絞る
     matches: (restaurant) => {
       if (restaurant.privateRoomType !== "完全個室") return false;
-      const min = restaurant.privateRoomCapacity.match(/(\d+)\s*[〜~]/);
+      const min = (restaurant.privateRoomCapacity ?? "").match(/(\d+)\s*[〜~]/);
       return min !== null && Number(min[1]) <= 2;
     },
   },
