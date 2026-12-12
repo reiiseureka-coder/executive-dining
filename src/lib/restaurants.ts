@@ -41,6 +41,13 @@ export type RestaurantRow = {
   smoking_policy: string | null;
   created_at: Restaurant["createdAt"] | null;
   reservation_required: boolean | null;
+  // マイグレーション0008の追加列。未適用のDBでは取得自体をフォールバックする
+  station_walk_minutes?: number | null;
+  receipt_available?: boolean | null;
+  invoice_available?: boolean | null;
+  suitable_scenes?: string | null;
+  unsuitable_scenes?: string | null;
+  operator_comment?: string | null;
 };
 
 function score(value: unknown) {
@@ -99,6 +106,12 @@ export function toRestaurant(row: RestaurantRow): Restaurant {
           : null,
     reservationUrl: row.reservation_url ?? undefined,
     officialUrl: row.official_url ?? undefined,
+    stationWalkMinutes: row.station_walk_minutes ?? null,
+    receiptAvailable: row.receipt_available ?? null,
+    invoiceAvailable: row.invoice_available ?? null,
+    suitableScenes: row.suitable_scenes ?? "",
+    unsuitableScenes: row.unsuitable_scenes ?? "",
+    operatorComment: row.operator_comment ?? "",
     smokingPolicy:
       row.smoking_policy === "喫煙可" ||
       row.smoking_policy === "喫煙室あり" ||
@@ -124,30 +137,106 @@ export const RESTAURANT_COLUMNS = [
   "created_at", "reservation_required",
 ].join(",");
 
+// マイグレーション0008で追加される列。未適用の間は取得に失敗するため、
+// 失敗したら通常列だけで取り直し、画面が壊れないようにする。
+export const RESTAURANT_EXTENDED_COLUMNS =
+  "station_walk_minutes,receipt_available,invoice_available,suitable_scenes,unsuitable_scenes,operator_comment,official_url";
+
 const fallback: RestaurantListing = { restaurants: samples, source: "sample" };
+
+type InitialInfoRow = {
+  restaurant_id: string;
+  summary: string;
+  source_service: string;
+  source_checked_on: string;
+};
+
+// 運営の初期情報とメンバー口コミ集計を店舗に付ける。
+// どちらも取得できなければ未設定のまま返し、一覧表示は止めない。
+async function attachEditorialData(
+  client: NonNullable<typeof supabase>,
+  restaurants: Restaurant[],
+): Promise<Restaurant[]> {
+  const byId = new Map(restaurants.map((restaurant) => [restaurant.id, restaurant]));
+  try {
+    const { data } = await client
+      .from("restaurant_initial_info")
+      .select("restaurant_id,summary,source_service,source_checked_on")
+      .order("source_checked_on", { ascending: false })
+      .limit(500)
+      .overrideTypes<InitialInfoRow[], { merge: false }>();
+    for (const row of data ?? []) {
+      const restaurant = byId.get(row.restaurant_id);
+      // RLSにより、メンバー口コミ3件以上の店の初期情報は返らない（自動非表示）
+      if (restaurant && !restaurant.initialInfo) {
+        restaurant.initialInfo = {
+          summary: row.summary,
+          sourceService: row.source_service,
+          sourceCheckedOn: row.source_checked_on,
+        };
+      }
+    }
+  } catch {
+    // 初期情報なしで表示を続ける
+  }
+  try {
+    const { data } = await client
+      .from("published_reviews")
+      .select("restaurant_id,rating")
+      .limit(1000)
+      .overrideTypes<{ restaurant_id: string; rating: number }[], { merge: false }>();
+    const totals = new Map<string, { count: number; sum: number }>();
+    for (const row of data ?? []) {
+      const entry = totals.get(row.restaurant_id) ?? { count: 0, sum: 0 };
+      entry.count += 1;
+      entry.sum += row.rating;
+      totals.set(row.restaurant_id, entry);
+    }
+    for (const restaurant of restaurants) {
+      const entry = totals.get(restaurant.id);
+      restaurant.memberReviewCount = entry?.count ?? 0;
+      restaurant.memberRating = entry
+        ? Math.round((entry.sum / entry.count) * 10) / 10
+        : null;
+    }
+  } catch {
+    // 口コミ集計なしで表示を続ける
+  }
+  return restaurants;
+}
 
 export async function getRestaurants(client = supabase): Promise<RestaurantListing> {
   if (!client) return fallback;
 
-  try {
+  const load = async (columns: string) => {
     const restaurants: Restaurant[] = [];
     const pageSize = 100;
     for (let offset = 0; ;) {
       const { data, count, error } = await client
         .from("restaurants")
-        .select(RESTAURANT_COLUMNS, { count: "exact" })
+        .select(columns, { count: "exact" })
         .eq("status", "published")
         .order("created_at")
         .order("id")
         .range(offset, offset + pageSize - 1)
         .overrideTypes<RestaurantRow[], { merge: false }>();
-      if (error || !data) return fallback;
+      if (error || !data) return null;
       restaurants.push(...data.map(toRestaurant));
       if (!data.length || (count !== null && restaurants.length >= count)) break;
       // The server can cap responses below the requested page size.
       offset += data.length;
     }
-    return { restaurants, source: "database" };
+    return restaurants;
+  };
+  try {
+    const restaurants =
+      (await load(`${RESTAURANT_COLUMNS},${RESTAURANT_EXTENDED_COLUMNS}`)) ??
+      (await load(RESTAURANT_COLUMNS));
+    if (!restaurants) return fallback;
+    return {
+      restaurants: await attachEditorialData(client, restaurants),
+      source: "database",
+    };
   } catch {
     return fallback;
   }

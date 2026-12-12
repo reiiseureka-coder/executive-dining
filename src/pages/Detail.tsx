@@ -131,7 +131,37 @@ export default function Detail({ restaurantId, onNavigate }: DetailProps) {
           <p className="restaurant-station">
             <MapPin size={14} />
             {restaurant.nearestStation}
+            {restaurant.stationWalkMinutes != null &&
+              ` 徒歩${restaurant.stationWalkMinutes}分`}
+            <a
+              className="map-link"
+              href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${restaurant.name} ${restaurant.address}`)}`}
+              target="_blank"
+              rel="noopener noreferrer"
+            >
+              地図で見る
+            </a>
           </p>
+          {!isSample && (
+            <p className="dense-rating detail-rating">
+              {(restaurant.memberReviewCount ?? 0) > 0 &&
+              restaurant.memberRating != null ? (
+                <>
+                  <strong>{restaurant.memberRating.toFixed(1)}</strong>
+                  <span>
+                    メンバー口コミ {restaurant.memberReviewCount} 件
+                  </span>
+                </>
+              ) : (
+                <span>
+                  メンバー口コミ 0 件
+                  {restaurant.initialInfo
+                    ? "（運営の初期情報を掲載中）"
+                    : ""}
+                </span>
+              )}
+            </p>
+          )}
           <div className="detail-summary">
             <span>
               <small>{isSample ? "個室の例" : "個室"}</small>
@@ -178,12 +208,25 @@ export default function Detail({ restaurantId, onNavigate }: DetailProps) {
       {tab === "info" && (
         <div className="detail-columns">
           <div className="detail-main">
+            {!isSample && restaurant.initialInfo && (
+              <section className="detail-section initial-info">
+                <h2>運営の初期情報</h2>
+                <p>{restaurant.initialInfo.summary}</p>
+                <p className="freshness">
+                  出典：{restaurant.initialInfo.sourceService}／運営確認日：
+                  {restaurant.initialInfo.sourceCheckedOn}
+                  。メンバー口コミが3件集まると、この初期情報は表示されなくなります。
+                </p>
+              </section>
+            )}
             <section className="detail-section">
               <h2>店舗紹介</h2>
-              <p>{restaurant.description}</p>
-              <p className="sample-caption">
-                説明文は動作確認用の例です。実店舗による掲載承認や取材に基づく情報ではありません。
-              </p>
+              <p>{restaurant.description || "店舗紹介は準備中です。"}</p>
+              {isSample && (
+                <p className="sample-caption">
+                  説明文は動作確認用の例です。実店舗による掲載承認や取材に基づく情報ではありません。
+                </p>
+              )}
             </section>
             <section className="detail-section">
               <h2>個室・コース・営業時間など</h2>
@@ -215,8 +258,10 @@ export default function Detail({ restaurantId, onNavigate }: DetailProps) {
               <h2>{isSample ? "評価の表示例" : "評価"}</h2>
               {!isSample && (
                 <p>
-                  平均評価 {restaurant.avgRating ?? "未掲載"} / 口コミ{" "}
-                  {restaurant.reviewCount === null ? "未掲載" : `${restaurant.reviewCount} 件`}
+                  {(restaurant.memberReviewCount ?? 0) > 0 &&
+                  restaurant.memberRating != null
+                    ? `メンバー評価 ${restaurant.memberRating.toFixed(1)}（口コミ ${restaurant.memberReviewCount} 件）`
+                    : "メンバー口コミはまだありません。下の軸別評価は運営の目安で、利用者評価ではありません。"}
                 </p>
               )}
               {isSample && (
@@ -243,6 +288,23 @@ export default function Detail({ restaurantId, onNavigate }: DetailProps) {
                 )}
               </div>
             </section>
+            {!isSample && (
+              <section className="detail-section freshness-section">
+                <h2>情報の鮮度</h2>
+                <p>
+                  {restaurant.initialInfo
+                    ? `運営確認日：${restaurant.initialInfo.sourceCheckedOn}（出典：${restaurant.initialInfo.sourceService}）`
+                    : "運営確認日は未掲載です。"}
+                  価格・営業時間・個室条件は変わることがあります。予約前に店舗の公式情報でご確認ください。
+                </p>
+                <a
+                  className="text-link"
+                  href={`mailto:rei.is.eureka@gmail.com?subject=${encodeURIComponent(`掲載情報の誤り報告：${restaurant.name}`)}`}
+                >
+                  閉店・移転・価格改定など、情報の誤りを報告する
+                </a>
+              </section>
+            )}
           </div>
           <aside className="detail-aside">
             <h2>予約前に店舗へ確認すること</h2>

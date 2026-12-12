@@ -44,6 +44,18 @@ export interface Restaurant {
   officialUrl?: string;
   smokingPolicy: '喫煙可' | '喫煙室あり' | '禁煙' | null;
   createdAt: string;
+  // 運営の初期情報（メンバー口コミとは別枠。口コミ3件以上で非表示になる）
+  initialInfo?: { summary: string; sourceService: string; sourceCheckedOn: string } | null;
+  // メンバー口コミの集計（公開口コミから算出。運営評価とは分けて表示する）
+  memberReviewCount?: number;
+  memberRating?: number | null;
+  // 以下はマイグレーション0008で追加する項目。未適用・未入力の店では undefined / null
+  stationWalkMinutes?: number | null;
+  receiptAvailable?: boolean | null;
+  invoiceAvailable?: boolean | null;
+  suitableScenes?: string;
+  unsuitableScenes?: string;
+  operatorComment?: string;
 }
 
 export interface Review {
@@ -62,6 +74,7 @@ export interface Review {
   privateRoomDetail: string;
   priceSpent: string;
   occasion: string;
+  partySize?: number | null;
   wouldRecommend: boolean;
   helpfulCount: number;
 }

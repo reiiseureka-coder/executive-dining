@@ -1367,3 +1367,201 @@ figure {
     font-size: 20px;
   }
 }
+
+/* ---- UI/UX改善 第1段階（P1〜P4・P8・P11・P12） ---- */
+.preset-row {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+  gap: 12px;
+}
+.preset-card {
+  text-align: left;
+  background: #fff;
+  border: 1px solid #d7dacd;
+  border-top: 3px solid #354b2e;
+  padding: 16px 16px 14px;
+  display: grid;
+  gap: 6px;
+  color: inherit;
+}
+.preset-card:hover { background: #f1f4ee; }
+.preset-card strong {
+  font: 500 17px/1.5 "Noto Sans JP", sans-serif;
+  color: #354b2e;
+}
+.preset-card span { font-size: 12px; line-height: 1.7; color: #5d6156; }
+.preset-card small { font-size: 11px; color: #727e67; }
+.area-count {
+  font-style: normal;
+  font-size: 12px;
+  color: #727e67;
+  margin-left: 10px;
+}
+.area-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 16px;
+}
+.area-chips button {
+  border: 1px solid #c8d3bd;
+  background: #fff;
+  border-radius: 999px;
+  padding: 8px 14px;
+  font-size: 13px;
+  color: #354b2e;
+  display: inline-flex;
+  gap: 7px;
+  align-items: baseline;
+}
+.area-chips button:hover { background: #f1f4ee; }
+.area-chips small { font-size: 11px; color: #727e67; }
+
+/* 密度の高い一覧カード */
+.restaurant-grid {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0 36px;
+}
+.dense-card {
+  display: grid;
+  grid-template-columns: 148px minmax(0, 1fr);
+  gap: 18px;
+  padding: 20px 0;
+  align-items: start;
+}
+.dense-thumb {
+  position: relative;
+  height: 148px;
+  overflow: hidden;
+  background: #354b2e;
+}
+.dense-thumb .image-link { height: 100%; }
+.dense-thumb img { width: 100%; height: 100%; object-fit: cover; }
+.thumb-placeholder {
+  display: grid;
+  place-items: center;
+  height: 100%;
+  color: #e3e8dd;
+  font: 500 44px Georgia, "Hiragino Mincho ProN", serif;
+}
+.dense-body { min-width: 0; }
+.dense-body .restaurant-kicker { margin-bottom: 4px; }
+.dense-title-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+}
+.dense-title-row .restaurant-title { flex: 1; min-width: 0; }
+.dense-title-row .restaurant-title h3 { font-size: 19px; line-height: 1.45; }
+.inline-save {
+  position: static;
+  flex-shrink: 0;
+  width: 34px;
+  height: 34px;
+  border: 1px solid #d7dacd;
+  background: #fff;
+}
+.dense-rating {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 7px;
+  font-size: 12px;
+  color: #5d6156;
+}
+.dense-rating strong { font-size: 16px; color: #354b2e; }
+.dense-rating svg { color: #b8860b; }
+.dense-body .restaurant-station { margin-top: 6px; font-size: 12px; }
+.dense-facts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 14px;
+  margin-top: 10px;
+  font-size: 13px;
+}
+.fact-room { color: #354b2e; font-weight: 600; }
+.fact-budget { color: #454b40; }
+.dense-oneliner {
+  margin-top: 10px;
+  font-size: 12.5px;
+  line-height: 1.75;
+  color: #5d6156;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+.dense-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  list-style: none;
+  margin: 10px 0 0;
+  padding: 0;
+}
+.dense-tags li {
+  font-size: 11px;
+  color: #48603d;
+  background: #f1f4ee;
+  border: 1px solid #e3e8dd;
+  border-radius: 2px;
+  padding: 2px 8px;
+}
+.sort-note {
+  font-size: 11.5px;
+  line-height: 1.8;
+  color: #727e67;
+  margin: 4px 0 18px;
+}
+.empty-suggestions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  justify-content: center;
+  margin: 18px 0;
+}
+.initial-info {
+  background: #f4f6f0;
+  border: 1px solid #e3e8dd;
+  padding: 20px 22px;
+}
+.initial-info p { line-height: 1.95; font-size: 14px; }
+.freshness, .freshness-section p {
+  font-size: 12px;
+  line-height: 1.85;
+  color: #727e67;
+  margin-top: 12px;
+}
+.map-link {
+  color: #48603d;
+  text-decoration: underline;
+  margin-left: 10px;
+  font-size: 12px;
+}
+.detail-rating { margin-top: 10px; font-size: 13px; }
+
+@media (max-width: 760px) {
+  .preset-row {
+    display: flex;
+    overflow-x: auto;
+    scroll-snap-type: x mandatory;
+    padding-bottom: 8px;
+    margin-inline: -18px;
+    padding-inline: 18px;
+  }
+  .preset-card {
+    flex: 0 0 72%;
+    scroll-snap-align: start;
+  }
+  .restaurant-grid { grid-template-columns: minmax(0, 1fr); }
+  .dense-card {
+    grid-template-columns: 104px minmax(0, 1fr);
+    gap: 14px;
+    padding: 16px 0;
+  }
+  .dense-thumb { height: 104px; }
+  .thumb-placeholder { font-size: 32px; }
+  .dense-title-row .restaurant-title h3 { font-size: 17px; }
+  .dense-oneliner { -webkit-line-clamp: 3; }
+  .selection-section .restaurant-card:last-child { display: grid; }
+}

@@ -29,7 +29,10 @@ test("the query requests published rows and maps current and legacy fields", asy
   ];
   const requests = [];
   const listing = await getRestaurants(mockClient(async (request) => {
-    const filter = new URL(request).searchParams.get("status");
+    const url = new URL(request);
+    // 初期情報・口コミ集計の追加取得は空で応答する
+    if (!url.pathname.endsWith("/restaurants")) return Response.json([]);
+    const filter = url.searchParams.get("status");
     requests.push(filter);
     const visible = rows.filter((row) => `eq.${row.status}` === filter);
     return Response.json(visible, { headers: { "content-range": "0-2/3" } });

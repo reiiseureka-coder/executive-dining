@@ -6,7 +6,8 @@ import {
   Bookmark,
 } from "lucide-react";
 import type { Page } from "../types";
-import { filterRestaurants, type SearchParams } from "../lib/search";
+import { countWith, countWithout, filterRestaurants, type SearchParams } from "../lib/search";
+import { findPreset } from "../lib/presets";
 import { useRestaurants } from "../hooks/useRestaurants";
 import { useSavedRestaurants } from "../hooks/useSavedRestaurants";
 import RestaurantCard from "../components/RestaurantCard";
@@ -131,11 +132,14 @@ export default function Search({ params, onChange, onNavigate }: SearchProps) {
                   onChange={(event) => update(key, event.target.value)}
                 >
                   <option value="">指定なし</option>
-                  {values.map(({ value, label: optionLabel }) => (
-                    <option value={value} key={value}>
-                      {optionLabel}
-                    </option>
-                  ))}
+                  {values.map(({ value, label: optionLabel }) => {
+                    const count = countWith(restaurants, params, key, value, savedIds);
+                    return (
+                      <option value={value} key={value} disabled={count === 0}>
+                        {optionLabel}（{count}店）
+                      </option>
+                    );
+                  })}
                 </select>
               </label>
             ))}
@@ -161,7 +165,9 @@ export default function Search({ params, onChange, onNavigate }: SearchProps) {
           <div className="active-filters">
             {active.map(([key, value]) => {
               const label =
-                key === "query"
+                key === "preset"
+                  ? `目的：${findPreset(value)?.label ?? value}（${findPreset(value)?.conditions.join("・") ?? ""}）`
+                  : key === "query"
                   ? `キーワード：${value}`
                   : key === "saved"
                     ? "保存した候補"
@@ -207,12 +213,18 @@ export default function Search({ params, onChange, onNavigate }: SearchProps) {
             onChange={(event) => update("sort", event.target.value)}
           >
             <option value="">掲載順</option>
+            <option value="recommended">おすすめ順</option>
+            <option value="rating">メンバー評価が高い順</option>
+            <option value="reviews">口コミが多い順</option>
             <option value="price_asc">予算目安が低い順</option>
             <option value="price_desc">予算目安が高い順</option>
             <option value="name">店名順</option>
           </select>
         </label>
       </div>
+      <p className="sort-note">
+        おすすめ順は、個室の仕切り（完全個室・部屋個室・半個室の順）と運営確認日の新しさで並べています。広告費による掲載順位・評価の変更はありません。
+      </p>
       {listing && (results.length ? (
         <div className="restaurant-grid">
           {results.map((restaurant) => (
@@ -239,6 +251,36 @@ export default function Search({ params, onChange, onNavigate }: SearchProps) {
               ? "お店の写真の右上にある保存ボタンで、候補に追加できます。"
               : restaurants.length > 0 && "キーワードや条件を少し広げてみてください。"}
           </p>
+          {restaurants.length > 0 && active.length > 0 && (
+            <div className="empty-suggestions">
+              {active.map(([key]) => {
+                const count = countWithout(
+                  restaurants,
+                  params,
+                  key as keyof SearchParams,
+                  savedIds,
+                );
+                if (!count) return null;
+                const label =
+                  key === "preset"
+                    ? `目的「${findPreset(params.preset)?.label ?? ""}」`
+                    : key === "query"
+                      ? "キーワード"
+                      : key === "saved"
+                        ? "保存した候補"
+                        : (selects.find((select) => select.key === key)?.label ?? key);
+                return (
+                  <button
+                    key={key}
+                    className="outline-button"
+                    onClick={() => update(key as keyof SearchParams, "")}
+                  >
+                    {label}を外すと {count} 店
+                  </button>
+                );
+              })}
+            </div>
+          )}
           <button className="primary-button" onClick={() => onChange({})}>
             すべてのお店を見る
           </button>

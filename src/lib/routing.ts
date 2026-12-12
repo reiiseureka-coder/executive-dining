@@ -10,6 +10,8 @@ const keys: (keyof SearchParams)[] = [
   "budget",
   "sort",
   "saved",
+  "preset",
+  "compare",
 ];
 export function parseRoute(hash: string): {
   page: Page;

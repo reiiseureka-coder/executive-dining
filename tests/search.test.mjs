@@ -136,3 +136,30 @@ test("Kyoto does not match the suffix of Tokyo prefecture", () => {
   assert.equal(filterRestaurants(list, { query: "京都" }).length, 0);
   assert.equal(filterRestaurants(list, { query: "東京都" }).length, 1);
 });
+
+import { purposePresets, presetCounts } from "../src/lib/presets.ts";
+import { countWith, countWithout } from "../src/lib/search.ts";
+
+test("purpose presets match on room type and tags", () => {
+  const hotel = { ...base, id: "10", tags: ["ホテル"], privateRoomType: "完全個室" };
+  const semi = { ...base, id: "11", tags: [], privateRoomType: "半個室", avgPricePerPerson: 9000 };
+  const executive = purposePresets.find((preset) => preset.key === "executive");
+  assert.equal(executive.matches(hotel), true);
+  assert.equal(executive.matches(semi), false);
+  const team = purposePresets.find((preset) => preset.key === "team");
+  assert.equal(team.matches(semi), true);
+  // 0件のプリセットは一覧に出さない
+  assert.ok(presetCounts([hotel, semi]).every(({ count }) => count > 0));
+});
+
+test("preset filter and count helpers avoid zero-result dead ends", () => {
+  const hotel = { ...base, id: "10", tags: ["ホテル"], privateRoomType: "完全個室" };
+  const semi = { ...base, id: "11", tags: [], privateRoomType: "半個室" };
+  const all = [hotel, semi];
+  assert.deepEqual(
+    filterRestaurants(all, { preset: "executive" }).map(({ id }) => id),
+    ["10"],
+  );
+  assert.equal(countWith(all, {}, "privateRoom", "完全個室"), 1);
+  assert.equal(countWithout(all, { preset: "executive" }, "preset"), 2);
+});
