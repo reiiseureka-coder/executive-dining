@@ -41,9 +41,14 @@ export const purposePresets: PurposePreset[] = [
   {
     key: "quiet",
     label: "静かに話したい",
-    description: "周りの声が入りにくい完全個室の店",
-    conditions: ["完全個室"],
-    matches: (restaurant) => restaurant.privateRoomType === "完全個室",
+    description: "完全個室で、少人数でも使える店",
+    conditions: ["完全個室", "2名から使える個室"],
+    // 掲載店の大半が完全個室のため、個室の最小人数でも絞る
+    matches: (restaurant) => {
+      if (restaurant.privateRoomType !== "完全個室") return false;
+      const min = restaurant.privateRoomCapacity.match(/(\d+)\s*[〜~]/);
+      return min !== null && Number(min[1]) <= 2;
+    },
   },
   {
     key: "overseas",
