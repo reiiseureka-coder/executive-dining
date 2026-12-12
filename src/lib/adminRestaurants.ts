@@ -120,10 +120,18 @@ export async function loadAdminRestaurants(client = supabase, storage?: Storage)
       client.from('restaurants').select(selectedColumns).order('id')
         .range(from, to).overrideTypes<AdminRow[], { merge: false }>();
     try {
-      return await pages(query(`${columns},official_url`));
+      return await pages(
+        query(
+          `${columns},official_url,station_walk_minutes,invoice_available,suitable_scenes,unsuitable_scenes,operator_comment`,
+        ),
+      );
     } catch {
-      // official_url is added by migration 0007; keep the admin usable before it is applied.
-      return pages(query(columns));
+      // 追加列（0007・0008）未適用の間も管理画面を使えるようにする
+      try {
+        return await pages(query(`${columns},official_url`));
+      } catch {
+        return pages(query(columns));
+      }
     }
   };
   const [rows, publishedReviews, info] = await Promise.all([
@@ -152,11 +160,16 @@ export type SaveAdminRestaurantResult = {
   warning?: string;
 };
 
-function isMissingOfficialUrlColumn(error: unknown) {
+function isMissingExtendedColumn(error: unknown) {
   if (!error || typeof error !== 'object') return false;
   const detail = error as { code?: string; message?: string; details?: string; hint?: string };
   const text = [detail.message, detail.details, detail.hint].filter(Boolean).join(' ');
-  return text.includes('official_url') && ['42703', 'PGRST204'].includes(detail.code ?? '');
+  const columns = [
+    'official_url', 'station_walk_minutes', 'invoice_available',
+    'suitable_scenes', 'unsuitable_scenes', 'operator_comment',
+  ];
+  return columns.some((column) => text.includes(column))
+    && ['42703', 'PGRST204'].includes(detail.code ?? '');
 }
 
 async function saveRestaurantRow(
@@ -183,6 +196,22 @@ async function saveRestaurantRow(
       reservation_url: form.reservationUrl || null, smoking_policy: form.smokingPolicy ?? null,
       receipt_available: form.receiptAvailable,
       ...(form.officialUrl?.trim() ? { official_url: form.officialUrl.trim() } : {}),
+      // 0008の追加列は入力がある場合だけ送り、未適用DBでは外して再保存する
+      ...(form.stationWalkMinutes != null
+        ? { station_walk_minutes: form.stationWalkMinutes }
+        : {}),
+      ...(form.invoiceAvailable != null
+        ? { invoice_available: form.invoiceAvailable }
+        : {}),
+      ...(form.suitableScenes?.trim()
+        ? { suitable_scenes: form.suitableScenes.trim() }
+        : {}),
+      ...(form.unsuitableScenes?.trim()
+        ? { unsuitable_scenes: form.unsuitableScenes.trim() }
+        : {}),
+      ...(form.operatorComment?.trim()
+        ? { operator_comment: form.operatorComment.trim() }
+        : {}),
     } : {};
     const runQuery = (valuesToSave: typeof values) => {
       let query = row
@@ -193,16 +222,27 @@ async function saveRestaurantRow(
           ? query.eq('updated_at', row.updatedAt)
           : query.is('updated_at', null);
       }
-      const selectedColumns = 'official_url' in valuesToSave ? `${columns},official_url` : columns;
+      const extended = [
+        'official_url', 'station_walk_minutes', 'invoice_available',
+        'suitable_scenes', 'unsuitable_scenes', 'operator_comment',
+      ].filter((column) => column in valuesToSave);
+      const selectedColumns = extended.length
+        ? `${columns},${extended.join(',')}`
+        : columns;
       return query.select(selectedColumns).single().overrideTypes<AdminRow, { merge: false }>();
     };
     let { data, error } = await runQuery(values);
-    if (error && 'official_url' in values && isMissingOfficialUrlColumn(error)) {
-      const valuesWithoutOfficialUrl = { ...values };
-      delete valuesWithoutOfficialUrl.official_url;
-      ({ data, error } = await runQuery(valuesWithoutOfficialUrl));
+    if (error && isMissingExtendedColumn(error)) {
+      const valuesWithoutExtended = { ...values };
+      for (const column of [
+        'official_url', 'station_walk_minutes', 'invoice_available',
+        'suitable_scenes', 'unsuitable_scenes', 'operator_comment',
+      ]) {
+        delete valuesWithoutExtended[column as keyof typeof valuesWithoutExtended];
+      }
+      ({ data, error } = await runQuery(valuesWithoutExtended));
       if (!error && data) {
-        warning = '店舗情報は保存しましたが、公式URLは保存できませんでした。DBに公式URL用の列を追加した後、もう一度入力してください。';
+        warning = '店舗情報は保存しましたが、公式URL・駅徒歩・インボイス対応・向く/向かない場面・運営の一言は保存できませんでした。DBに追加列のマイグレーション（0007・0008）を適用した後、もう一度入力してください。';
       }
     }
     if (error || !data) throw new Error('店舗を保存できませんでした。最新の状態を確認してください。');

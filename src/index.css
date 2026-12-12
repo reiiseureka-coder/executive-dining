@@ -1565,3 +1565,158 @@ figure {
   .dense-oneliner { -webkit-line-clamp: 3; }
   .selection-section .restaurant-card:last-child { display: grid; }
 }
+
+/* ---- UI/UX改善 第2段階（P5〜P7・P9・P10） ---- */
+.decision-summary {
+  border: 1px solid #c8d3bd;
+  border-top: 3px solid #354b2e;
+  background: #fff;
+  padding: 20px 22px 8px;
+  margin: 22px 0 6px;
+}
+.decision-summary h2 {
+  font: 500 18px/1.6 "Noto Sans JP", sans-serif;
+  color: #354b2e;
+  margin-bottom: 10px;
+}
+.decision-summary dl { margin: 0; }
+.decision-summary dl > div {
+  display: grid;
+  grid-template-columns: 168px minmax(0, 1fr);
+  gap: 14px;
+  padding: 10px 0;
+  border-top: 1px solid #eeece6;
+  font-size: 13.5px;
+  line-height: 1.8;
+}
+.decision-summary dt { color: #727e67; font-size: 12px; padding-top: 2px; }
+.decision-summary dd { margin: 0; color: #343c33; }
+.topic-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 16px 0 6px;
+}
+.topic-chips button {
+  border: 1px solid #c8d3bd;
+  background: #fff;
+  border-radius: 999px;
+  padding: 7px 14px;
+  font-size: 12.5px;
+  color: #354b2e;
+}
+.topic-chips button.active { background: #354b2e; color: #fff; }
+.review-context {
+  font-size: 12px;
+  color: #727e67;
+  margin: 6px 0 2px;
+}
+.detail-action-bar { display: none; }
+.compare-entry { margin-left: auto; }
+.sheet-apply { display: none; }
+.compare-page { padding-bottom: 60px; }
+.compare-picker {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 20px 0;
+}
+.compare-picker button {
+  border: 1px solid #c8d3bd;
+  background: #fff;
+  border-radius: 999px;
+  padding: 8px 14px;
+  font-size: 13px;
+  color: #354b2e;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.compare-picker button.active { background: #354b2e; color: #fff; }
+.compare-picker button:disabled { opacity: 0.45; }
+.compare-table-wrap { overflow-x: auto; margin-bottom: 20px; }
+.compare-table {
+  border-collapse: collapse;
+  width: 100%;
+  min-width: 560px;
+  background: #fff;
+  font-size: 13.5px;
+  line-height: 1.75;
+}
+.compare-table th, .compare-table td {
+  border: 1px solid #e3e8dd;
+  padding: 12px 14px;
+  text-align: left;
+  vertical-align: top;
+}
+.compare-table thead th { background: #f1f4ee; }
+.compare-table tbody th {
+  background: #f8f7f3;
+  color: #5d6156;
+  font-weight: 500;
+  width: 168px;
+  font-size: 12.5px;
+}
+.compare-name {
+  background: none;
+  border: 0;
+  padding: 0;
+  font: 500 16px/1.5 "Noto Sans JP", sans-serif;
+  color: #354b2e;
+  text-align: left;
+  text-decoration: underline;
+}
+.compare-table textarea {
+  width: 100%;
+  border: 1px solid #dedbd2;
+  padding: 8px;
+  font-size: 13px;
+  resize: vertical;
+}
+
+@media (max-width: 760px) {
+  .decision-summary { padding: 16px 16px 4px; }
+  .decision-summary dl > div {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 2px;
+    padding: 9px 0;
+  }
+  .detail-page { padding-bottom: 84px; }
+  .detail-action-bar {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    position: fixed;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    z-index: 60;
+    background: #fffffff5;
+    border-top: 1px solid #d7dacd;
+    padding: 8px 6px calc(8px + env(safe-area-inset-bottom));
+  }
+  .detail-action-bar button,
+  .detail-action-bar a,
+  .detail-action-bar .action-disabled {
+    display: grid;
+    place-items: center;
+    gap: 3px;
+    background: none;
+    border: 0;
+    font-size: 11px;
+    color: #354b2e;
+    padding: 6px 0;
+    text-decoration: none;
+  }
+  .detail-action-bar .action-disabled { color: #b9bcb0; }
+  /* 絞り込みはボトムシートで開き、件数ボタンで閉じる（P10） */
+  .search-panel { position: relative; }
+  .sheet-apply {
+    display: block;
+    width: 100%;
+    margin-top: 16px;
+    padding: 14px;
+    font-size: 15px;
+  }
+  .compare-table { min-width: 480px; }
+  .compare-table tbody th { width: 116px; }
+}

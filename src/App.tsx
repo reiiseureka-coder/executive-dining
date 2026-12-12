@@ -10,6 +10,7 @@ import Detail from "./pages/Detail";
 import { useAdminAccess } from "./hooks/useAdminAccess";
 import Admin from "./pages/Admin";
 import About from "./pages/About";
+import Compare from "./pages/Compare";
 export type { SearchParams } from "./lib/search";
 function subscribe(callback: () => void) {
   window.addEventListener("hashchange", callback);
@@ -42,7 +43,7 @@ function Site() {
     window.location.hash = routeHash(
       page,
       restaurantId,
-      page === "search" || page === "detail" ? search : {},
+      page === "search" || page === "detail" || page === "compare" ? search : {},
     );
     window.scrollTo({ top: 0, behavior: "instant" });
   };
@@ -61,6 +62,7 @@ function Site() {
       detail: "店舗情報",
       about: "このサービスについて",
       admin: "店舗管理",
+      compare: "候補を比べる",
     };
     document.title = `${labels[route.page]} | Executive Dining`;
   }, [route.page]);
@@ -104,6 +106,20 @@ function Site() {
           </p>
         ))}
         {route.page === "about" && <About onNavigate={handleNavigate} />}
+        {route.page === "compare" && (
+          <Compare
+            params={route.params}
+            onChange={(params) => {
+              window.history.replaceState(
+                null,
+                "",
+                routeHash("compare", undefined, params),
+              );
+              window.dispatchEvent(new HashChangeEvent("hashchange"));
+            }}
+            onNavigate={handleNavigate}
+          />
+        )}
       </main>
       <footer className="site-footer">
         <div className="page-width footer-inner">

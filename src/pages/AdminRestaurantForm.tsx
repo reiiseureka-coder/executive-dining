@@ -45,6 +45,11 @@ const INITIAL: RestaurantForm = {
   officialUrl: '',
   smokingPolicy: '禁煙',
   receiptAvailable: null,
+  stationWalkMinutes: null,
+  invoiceAvailable: null,
+  suitableScenes: '',
+  unsuitableScenes: '',
+  operatorComment: '',
 };
 
 function Section({ title, icon: Icon, children }: { title: string; icon: React.ElementType; children: React.ReactNode }) {
@@ -235,6 +240,14 @@ export default function AdminRestaurantForm({
             </select>
           </Field>
         </div>
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <Field label="駅からの徒歩分数">
+            <input type="number" min={0} max={60} value={form.stationWalkMinutes ?? ''} onChange={(e) => update('stationWalkMinutes', e.target.value === '' ? null : Number(e.target.value))} placeholder="例：3（未確認は空欄）" className={inputCls} />
+          </Field>
+          <Field label="運営の一言（一覧カードに表示）">
+            <input type="text" maxLength={120} value={form.operatorComment ?? ''} onChange={(e) => update('operatorComment', e.target.value)} placeholder="空欄なら初期情報の冒頭文を表示" className={inputCls} />
+          </Field>
+        </div>
         <div className="flex items-center gap-3">
           <input type="checkbox" id="parking" checked={form.parkingAvailable} onChange={(e) => update('parkingAvailable', e.target.checked)} className="w-4 h-4 rounded accent-indigo-500 cursor-pointer" />
           <label htmlFor="parking" className="text-sm text-slate-700 cursor-pointer">駐車場あり</label>
@@ -329,6 +342,21 @@ export default function AdminRestaurantForm({
               <option value="true">対応可</option>
               <option value="false">対応不可</option>
             </select>
+          </Field>
+          <Field label="インボイス対応領収書">
+            <select className={selectCls} value={form.invoiceAvailable == null ? '' : String(form.invoiceAvailable)} onChange={(e) => update('invoiceAvailable', e.target.value === '' ? null : e.target.value === 'true')}>
+              <option value="">未確認</option>
+              <option value="true">対応可</option>
+              <option value="false">対応不可</option>
+            </select>
+          </Field>
+        </div>
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <Field label="向いている場面">
+            <textarea rows={2} maxLength={300} value={form.suitableScenes ?? ''} onChange={(e) => update('suitableScenes', e.target.value)} placeholder="例：役員同士の静かな会食、海外ゲストの接待" className={`${inputCls} resize-none`} />
+          </Field>
+          <Field label="向いていない場面・注意点">
+            <textarea rows={2} maxLength={300} value={form.unsuitableScenes ?? ''} onChange={(e) => update('unsuitableScenes', e.target.value)} placeholder="例：大人数の宴会には不向き。個室料が別途かかる" className={`${inputCls} resize-none`} />
           </Field>
         </div>
         <h4 className="font-medium">接客レベル</h4>

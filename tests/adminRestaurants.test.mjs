@@ -156,5 +156,5 @@ test('official URL save falls back before migration 0007 is applied', async () =
   assert.equal(writes.length, 2);
   assert.equal(writes[0].official_url, 'https://example.com/');
   assert.equal('official_url' in writes[1], false);
-  assert.match(result.warning, /公式URLは保存できませんでした/);
+  assert.match(result.warning, /公式URL・駅徒歩・インボイス対応/);
 });

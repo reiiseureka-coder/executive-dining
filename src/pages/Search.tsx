@@ -145,6 +145,14 @@ export default function Search({ params, onChange, onNavigate }: SearchProps) {
             ))}
           </div>
         )}
+        {expanded && (
+          <button
+            className="primary-button sheet-apply"
+            onClick={() => setExpanded(false)}
+          >
+            {results.length} 店を表示
+          </button>
+        )}
         <div className="filter-bottom">
           <button
             className={`saved-filter ${params.saved === "1" ? "active" : ""}`}
@@ -154,6 +162,18 @@ export default function Search({ params, onChange, onNavigate }: SearchProps) {
             <Bookmark size={16} />
             保存した候補<span>{savedIds.length}</span>
           </button>
+          {savedIds.length >= 2 && (
+            <button
+              className="outline-button compare-entry"
+              onClick={() =>
+                onNavigate("compare", undefined, {
+                  compare: savedIds.slice(0, 3).join(","),
+                })
+              }
+            >
+              保存した候補を比べる
+            </button>
+          )}
           {active.length > 0 && (
             <button className="text-link" onClick={() => onChange({})}>
               <X size={14} />

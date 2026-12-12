@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import {
   ArrowLeft,
   Bookmark,
@@ -7,6 +7,9 @@ import {
   Check,
   Save,
   Lock,
+  Phone,
+  Scale,
+  Map as MapIcon,
 } from "lucide-react";
 import type { Page } from "../types";
 import { reviews as allReviews } from "../data/mockData";
@@ -15,9 +18,15 @@ import { useSavedRestaurants } from "../hooks/useSavedRestaurants";
 import { readDraft } from "../lib/drafts";
 import SampleNotice from "../components/SampleNotice";
 import StarRating from "../components/StarRating";
+import {
+  getMemberReviews,
+  reviewMatchesTopic,
+  topicCounts,
+  type MemberReview,
+} from "../lib/reviews";
 interface DetailProps {
   restaurantId: string;
-  onNavigate: (page: Page, id?: string) => void;
+  onNavigate: (page: Page, id?: string, params?: { compare?: string }) => void;
 }
 const initialDraft = {
   author: "",
@@ -25,9 +34,25 @@ const initialDraft = {
   rating: 0,
   comment: "",
   occasion: "",
+  partySize: "",
   privateRoomDetail: "",
   priceSpent: "",
 };
+const occasionOptions = [
+  "初回の商談",
+  "役員・目上のゲストとの会食",
+  "取引先との会食",
+  "海外ゲストとの会食",
+  "社内の懇親",
+  "その他",
+];
+const priceBandOptions = [
+  "〜10,000円",
+  "10,001〜15,000円",
+  "15,001〜20,000円",
+  "20,001〜30,000円",
+  "30,001円〜",
+];
 const specLabels = {
   serviceQuality: "接客",
   quietness: "静かさ",
@@ -48,6 +73,18 @@ export default function Detail({ restaurantId, onNavigate }: DetailProps) {
   const [tab, setTab] = useState<"info" | "reviews" | "write">("info");
   const [feedback, setFeedback] = useState("");
   const [error, setError] = useState("");
+  const [memberReviews, setMemberReviews] = useState<MemberReview[]>([]);
+  const [topic, setTopic] = useState("");
+  useEffect(() => {
+    if (isSample) return;
+    let cancelled = false;
+    getMemberReviews(restaurantId).then((rows) => {
+      if (!cancelled) setMemberReviews(rows);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [restaurantId, isSample]);
   if (!listing)
     return (
       <p className="page-width empty-state" role="status">店舗を読み込み中…</p>
@@ -76,9 +113,14 @@ export default function Detail({ restaurantId, onNavigate }: DetailProps) {
       !draft.author.trim() ||
       !draft.comment.trim() ||
       draft.rating < 1 ||
-      draft.rating > 5
+      draft.rating > 5 ||
+      !draft.occasion ||
+      !draft.partySize ||
+      !draft.priceSpent
     ) {
-      setError("お名前・本文・1〜5の総合評価を入力してください。");
+      setError(
+        "お名前・本文・総合評価に加え、利用目的・人数・1人あたりの支払い帯を入力してください。利用文脈があると、読む人が自分の会食に当てはめて判断できます。",
+      );
       return;
     }
     try {
@@ -190,10 +232,91 @@ export default function Detail({ restaurantId, onNavigate }: DetailProps) {
           </figure>
         )}
       </section>
+      {!isSample && (
+        <section className="decision-summary" aria-label="会食判断サマリー">
+          <h2>会食判断サマリー</h2>
+          <dl>
+            <div>
+              <dt>個室</dt>
+              <dd>
+                {restaurant.privateRoomType}
+                {restaurant.privateRoomCapacity &&
+                  `（${restaurant.privateRoomCapacity}）`}
+                {restaurant.privateRoomDetail &&
+                  `。${restaurant.privateRoomDetail}`}
+              </dd>
+            </div>
+            <div>
+              <dt>静かさ（運営の目安）</dt>
+              <dd>
+                {restaurant.businessSpecs.quietness === null
+                  ? "未確認"
+                  : `${restaurant.businessSpecs.quietness} / 5`}
+              </dd>
+            </div>
+            <div>
+              <dt>予算目安（1人）</dt>
+              <dd>
+                {restaurant.priceRange ||
+                  (restaurant.avgPricePerPerson === null
+                    ? "未掲載"
+                    : `¥${restaurant.avgPricePerPerson.toLocaleString()}`)}
+                {restaurant.courseType && `／${restaurant.courseType}`}
+              </dd>
+            </div>
+            <div>
+              <dt>会計</dt>
+              <dd>
+                {[
+                  restaurant.paymentMethods.length
+                    ? restaurant.paymentMethods.join("・")
+                    : null,
+                  restaurant.receiptAvailable === true
+                    ? "領収書対応可"
+                    : restaurant.receiptAvailable === false
+                      ? "領収書対応不可"
+                      : null,
+                  restaurant.invoiceAvailable === true
+                    ? "インボイス対応"
+                    : restaurant.invoiceAvailable === false
+                      ? "インボイス未対応"
+                      : null,
+                ]
+                  .filter(Boolean)
+                  .join("／") || "未確認（予約時に店舗へ確認）"}
+              </dd>
+            </div>
+            <div>
+              <dt>アクセス</dt>
+              <dd>
+                {restaurant.nearestStation}
+                {restaurant.stationWalkMinutes != null &&
+                  ` 徒歩${restaurant.stationWalkMinutes}分`}
+                {restaurant.address && `／${restaurant.address}`}
+              </dd>
+            </div>
+            {(restaurant.suitableScenes || restaurant.recommendedFor.length > 0) && (
+              <div>
+                <dt>向いている場面</dt>
+                <dd>
+                  {restaurant.suitableScenes ||
+                    restaurant.recommendedFor.join("・")}
+                </dd>
+              </div>
+            )}
+            {restaurant.unsuitableScenes && (
+              <div>
+                <dt>向いていない場面・注意点</dt>
+                <dd>{restaurant.unsuitableScenes}</dd>
+              </div>
+            )}
+          </dl>
+        </section>
+      )}
       <nav className="detail-tabs" aria-label="店舗詳細メニュー">
         {[
           { key: "info", label: "店舗情報" },
-          { key: "reviews", label: `口コミ例（${reviews.length}）` },
+          { key: "reviews", label: isSample ? `口コミ例（${reviews.length}）` : `メンバー口コミ（${memberReviews.length}）` },
           { key: "write", label: "口コミの下書き" },
         ].map(({ key, label }) => (
           <button
@@ -345,32 +468,111 @@ export default function Detail({ restaurantId, onNavigate }: DetailProps) {
       )}
       {tab === "reviews" && (
         <section className="review-section">
-          <h2>口コミの表示サンプル</h2>
-          <p className="sample-caption">
-            以下は架空の投稿例です。実際の来店・評価の記録ではありません。
-          </p>
-          {reviews.length ? (
-            reviews.map((review) => (
-              <article key={review.id} className="review-example">
-                <div>
-                  <strong>{review.author}（サンプル）</strong>
-                  <span>{review.date}</span>
+          {isSample ? (
+            <>
+              <h2>口コミの表示サンプル</h2>
+              <p className="sample-caption">
+                以下は架空の投稿例です。実際の来店・評価の記録ではありません。
+              </p>
+              {reviews.length ? (
+                reviews.map((review) => (
+                  <article key={review.id} className="review-example">
+                    <div>
+                      <strong>{review.author}（サンプル）</strong>
+                      <span>{review.date}</span>
+                    </div>
+                    <StarRating value={review.rating} readonly size={15} />
+                    <p>{review.comment}</p>
+                    {review.privateRoomDetail && (
+                      <p className="review-room">
+                        <Lock size={13} />
+                        {review.privateRoomDetail}
+                      </p>
+                    )}
+                    <small>利用シーン例：{review.occasion}</small>
+                  </article>
+                ))
+              ) : (
+                <div className="empty-state">
+                  <p>このお店の口コミサンプルはありません。</p>
                 </div>
-                <StarRating value={review.rating} readonly size={15} />
-                <p>{review.comment}</p>
-                {review.privateRoomDetail && (
-                  <p className="review-room">
-                    <Lock size={13} />
-                    {review.privateRoomDetail}
-                  </p>
-                )}
-                <small>利用シーン例：{review.occasion}</small>
-              </article>
-            ))
+              )}
+            </>
           ) : (
-            <div className="empty-state">
-              <p>このお店の口コミサンプルはありません。</p>
-            </div>
+            <>
+              <h2>メンバー口コミ（{memberReviews.length}件）</h2>
+              {memberReviews.length === 0 ? (
+                <div className="empty-state">
+                  <p>
+                    このお店のメンバー口コミはまだありません。
+                    {restaurant.initialInfo
+                      ? "運営の初期情報を店舗情報タブに掲載しています。"
+                      : ""}
+                  </p>
+                </div>
+              ) : (
+                <>
+                  <div className="topic-chips" aria-label="口コミの論点">
+                    <button
+                      className={topic === "" ? "active" : ""}
+                      aria-pressed={topic === ""}
+                      onClick={() => setTopic("")}
+                    >
+                      すべて（{memberReviews.length}）
+                    </button>
+                    {topicCounts(memberReviews).map((entry) => (
+                      <button
+                        key={entry.key}
+                        className={topic === entry.key ? "active" : ""}
+                        aria-pressed={topic === entry.key}
+                        onClick={() =>
+                          setTopic(topic === entry.key ? "" : entry.key)
+                        }
+                      >
+                        {entry.label}（{entry.count}）
+                      </button>
+                    ))}
+                  </div>
+                  {memberReviews
+                    .filter((review) => reviewMatchesTopic(review, topic))
+                    .map((review) => (
+                      <article key={review.id} className="review-example">
+                        <div>
+                          <strong>
+                            {review.authorInitials || "メンバー"}
+                            {review.authorOccupation &&
+                              `（${review.authorOccupation}）`}
+                          </strong>
+                          <span>
+                            {review.visitMonth &&
+                              `${review.visitMonth.slice(0, 7).replace("-", "年")}月訪問`}
+                          </span>
+                        </div>
+                        <StarRating value={review.rating} readonly size={15} />
+                        <p className="review-context">
+                          {[
+                            review.occasion,
+                            review.partySize ? `${review.partySize}名` : null,
+                            review.priceSpent
+                              ? `1人あたり ${review.priceSpent}`
+                              : null,
+                            review.authorRegion,
+                          ]
+                            .filter(Boolean)
+                            .join(" ／ ")}
+                        </p>
+                        <p>{review.comment}</p>
+                        {review.privateRoomDetail && (
+                          <p className="review-room">
+                            <Lock size={13} />
+                            {review.privateRoomDetail}
+                          </p>
+                        )}
+                      </article>
+                    ))}
+                </>
+              )}
+            </>
           )}
         </section>
       )}
@@ -392,7 +594,7 @@ export default function Detail({ restaurantId, onNavigate }: DetailProps) {
                 />
               </label>
               <label>
-                役職・立場（任意）
+                役職・立場の属性帯（任意・個人が特定されない範囲で）
                 <input
                   maxLength={100}
                   value={draft.authorRole}
@@ -408,15 +610,33 @@ export default function Detail({ restaurantId, onNavigate }: DetailProps) {
                 size={26}
               />
             </fieldset>
-            <label>
-              利用シーン
-              <input
-                maxLength={200}
-                value={draft.occasion}
-                onChange={(event) => update("occasion", event.target.value)}
-                placeholder="例：取引先との会食"
-              />
-            </label>
+            <div className="review-form-row">
+              <label>
+                利用目的（必須）
+                <select
+                  required
+                  value={draft.occasion}
+                  onChange={(event) => update("occasion", event.target.value)}
+                >
+                  <option value="">選択してください</option>
+                  {occasionOptions.map((option) => (
+                    <option key={option}>{option}</option>
+                  ))}
+                </select>
+              </label>
+              <label>
+                人数（必須）
+                <input
+                  required
+                  type="number"
+                  min={1}
+                  max={100}
+                  value={draft.partySize}
+                  onChange={(event) => update("partySize", event.target.value)}
+                  placeholder="例：4"
+                />
+              </label>
+            </div>
             <label>
               本文（必須）
               <textarea
@@ -439,13 +659,17 @@ export default function Detail({ restaurantId, onNavigate }: DetailProps) {
               />
             </label>
             <label>
-              1人あたりの支払い金額
-              <input
+              1人あたりの支払い帯（必須・飲み物やサービス料込み）
+              <select
+                required
                 value={draft.priceSpent}
-                maxLength={80}
                 onChange={(event) => update("priceSpent", event.target.value)}
-                placeholder="例：20,000円（飲み物・サービス料込み）"
-              />
+              >
+                <option value="">選択してください</option>
+                {priceBandOptions.map((option) => (
+                  <option key={option}>{option}</option>
+                ))}
+              </select>
             </label>
             {error && (
               <p role="alert" className="form-error">
@@ -464,6 +688,46 @@ export default function Detail({ restaurantId, onNavigate }: DetailProps) {
           </form>
         </section>
       )}
+      <nav className="detail-action-bar" aria-label="店舗アクション">
+        <button
+          aria-pressed={saved}
+          onClick={() => toggleSaved(restaurantId)}
+        >
+          <Bookmark size={18} fill={saved ? "currentColor" : "none"} />
+          {saved ? "保存済み" : "保存"}
+        </button>
+        <button
+          onClick={() =>
+            onNavigate(
+              "compare",
+              undefined,
+              { compare: [restaurantId, ...savedIds.filter((id) => id !== restaurantId)].slice(0, 3).join(",") },
+            )
+          }
+        >
+          <Scale size={18} />
+          比較
+        </button>
+        {restaurant.tel ? (
+          <a href={`tel:${restaurant.tel.replace(/[^0-9+]/g, "")}`}>
+            <Phone size={18} />
+            電話
+          </a>
+        ) : (
+          <span className="action-disabled">
+            <Phone size={18} />
+            電話
+          </span>
+        )}
+        <a
+          href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${restaurant.name} ${restaurant.address}`)}`}
+          target="_blank"
+          rel="noopener noreferrer"
+        >
+          <MapIcon size={18} />
+          地図
+        </a>
+      </nav>
     </div>
   );
 }
