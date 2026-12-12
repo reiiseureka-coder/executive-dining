@@ -1,8 +1,8 @@
 import { useEffect, useState } from 'react';
 import {
   changeRestaurantStatus, filterRestaurants, initialInfoVisibility, loadAdminRestaurants,
-  saveAdminRestaurant, saveInitialInfo, statusLabels,
-  type AdminRestaurant, type InitialInfo, type RestaurantForm, type Status,
+  restaurantFieldOptions, saveAdminRestaurantWithInitialInfo, saveInitialInfo, statusLabels,
+  type AdminRestaurant, type InitialInfo, type InitialInfoFields, type RestaurantForm, type Status,
 } from '../lib/adminRestaurants';
 import { supabase } from '../lib/supabase';
 import AdminRestaurantForm from './AdminRestaurantForm';
@@ -61,6 +61,7 @@ export default function Admin() {
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
   const [loadAttempt, setLoadAttempt] = useState(0);
+  const [pendingInitialInfo, setPendingInitialInfo] = useState<InitialInfoFields>();
   const [useLegacyDraft, setUseLegacyDraft] = useState(!supabase);
   const selected = rows?.find((row) => row.restaurant.id === editor?.id);
 
@@ -77,6 +78,7 @@ export default function Admin() {
   function openEditor(next?: { id?: string }) {
     setError('');
     setNotice('');
+    setPendingInitialInfo(undefined);
     setEditor(next);
     window.scrollTo({ top: 0 });
   }
@@ -94,13 +96,18 @@ export default function Admin() {
     }
   }
 
-  function save(form: RestaurantForm, nextStatus: Status) {
+  function save(form: RestaurantForm, nextStatus: Status, initialInfo?: InitialInfoFields) {
     if (!rows) return;
     if ((selected?.status ?? 'draft') !== nextStatus &&
         !window.confirm(`「${form.name.trim()}」を${statusLabels[nextStatus]}に切り替えますか？`)) return;
     void runSave(async () => {
-      const result = await saveAdminRestaurant(rows, selected, form, nextStatus);
+      const result = await saveAdminRestaurantWithInitialInfo(
+        rows, selected, form, nextStatus, initialInfo, selected?.initialInfo[0]?.id,
+      );
       setRows(result.rows);
+      setPendingInitialInfo(
+        initialInfo && result.warning?.includes('初期情報は保存できませんでした') ? initialInfo : undefined,
+      );
       setEditor({ id: result.saved.restaurant.id });
       if (!supabase && !selected) {
         setUseLegacyDraft(false);
@@ -110,7 +117,7 @@ export default function Admin() {
           // The new listing has already been saved.
         }
       }
-      setNotice('店舗情報を保存しました。');
+      setNotice(result.warning ?? '店舗情報を保存しました。');
     });
   }
 
@@ -137,23 +144,33 @@ export default function Admin() {
             <>
               <button type="button" className={button} disabled={busy} onClick={() => openEditor()}>一覧に戻る</button>
               <h2 className="text-xl">{selected ? `${selected.restaurant.name}の編集` : '店舗の新規登録'}</h2>
-              <AdminRestaurantForm key={editor.id ?? 'new'} row={selected} local={useLegacyDraft} busy={busy} onSave={save} />
-              <section aria-labelledby="initial-info" className="space-y-4 bg-white rounded-2xl border border-slate-200 p-6">
-                <h3 id="initial-info" className="font-semibold">初期情報</h3>
-                {!selected ? <p>店舗情報を保存すると初期情報を登録できます。</p> : (
-                  <>
-                    <p>公開口コミ {selected.publishedReviewCount} 件 ／ {initialInfoVisibility(selected)}</p>
-                    {(selected.initialInfo.length ? selected.initialInfo : [undefined]).map((info) => (
-                      <InitialInfoForm key={info?.id ?? 'new'} info={info} busy={busy} onSave={(fields, id) => {
-                        void runSave(async () => {
-                          setRows(await saveInitialInfo(rows, selected, fields, id));
-                          setNotice('初期情報を保存しました。');
-                        });
-                      }} />
-                    ))}
-                  </>
-                )}
-              </section>
+              <AdminRestaurantForm
+                key={editor.id ?? 'new'}
+                row={selected}
+                local={useLegacyDraft}
+                busy={busy}
+                areaOptions={restaurantFieldOptions(rows, 'area')}
+                priceRangeOptions={restaurantFieldOptions(rows, 'priceRange')}
+                existingNames={rows
+                  .filter((item) => item.restaurant.id !== selected?.restaurant.id)
+                  .map((item) => item.restaurant.name)}
+                initialInfoDraft={pendingInitialInfo}
+                onSave={save}
+              />
+              {selected && selected.initialInfo.length > 1 && (
+                <section aria-labelledby="initial-info" className="space-y-4 bg-white rounded-2xl border border-slate-200 p-6">
+                  <h3 id="initial-info" className="font-semibold">初期情報（追加分）</h3>
+                  <p>公開口コミ {selected.publishedReviewCount} 件 ／ {initialInfoVisibility(selected)}</p>
+                  {[...selected.initialInfo.slice(1), undefined].map((info) => (
+                    <InitialInfoForm key={info?.id ?? 'new'} info={info} busy={busy} onSave={(fields, id) => {
+                      void runSave(async () => {
+                        setRows(await saveInitialInfo(rows, selected, fields, id));
+                        setNotice('初期情報を保存しました。');
+                      });
+                    }} />
+                  ))}
+                </section>
+              )}
             </>
           ) : (
             <>

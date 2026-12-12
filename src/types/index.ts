@@ -41,6 +41,7 @@ export interface Restaurant {
   dressCode: string;
   reservationStatus: '可能' | '不可能' | '要予約' | null;
   reservationUrl?: string;
+  officialUrl?: string;
   smokingPolicy: '喫煙可' | '喫煙室あり' | '禁煙' | null;
   createdAt: string;
 }

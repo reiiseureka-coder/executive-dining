@@ -47,6 +47,25 @@ export function filterRestaurants(rows: AdminRestaurant[], name: string, status:
   );
 }
 
+export function normalizeRestaurantName(name: string) {
+  return name.normalize('NFKC').trim().toLowerCase().replace(/\s+/g, '');
+}
+
+export function hasDuplicateRestaurantName(name: string, existingNames: string[]) {
+  const normalized = normalizeRestaurantName(name);
+  return Boolean(normalized) && existingNames.some((existing) => normalizeRestaurantName(existing) === normalized);
+}
+
+export function restaurantFieldOptions(rows: AdminRestaurant[], key: 'area' | 'priceRange') {
+  const values = [...new Set(rows.map(({ restaurant }) => restaurant[key].trim()).filter(Boolean))];
+  if (key === 'area') return values.sort((a, b) => a.localeCompare(b, 'ja'));
+  const firstAmount = (value: string) => {
+    const match = value.replace(/,/g, '').match(/\d+/);
+    return match ? Number(match[0]) : Number.POSITIVE_INFINITY;
+  };
+  return values.sort((a, b) => firstAmount(a) - firstAmount(b) || a.localeCompare(b, 'ja'));
+}
+
 export function initialInfoVisibility(row: AdminRestaurant) {
   if (!row.initialInfo.length) return '未登録';
   return row.status === 'published' && row.publishedReviewCount < 3 ? '表示中' : '非表示';
@@ -96,9 +115,19 @@ export async function loadAdminRestaurants(client = supabase, storage?: Storage)
     }));
   }
 
+  const loadRestaurantRows = async () => {
+    const query = (selectedColumns: string) => (from: number, to: number) =>
+      client.from('restaurants').select(selectedColumns).order('id')
+        .range(from, to).overrideTypes<AdminRow[], { merge: false }>();
+    try {
+      return await pages(query(`${columns},official_url`));
+    } catch {
+      // official_url is added by migration 0007; keep the admin usable before it is applied.
+      return pages(query(columns));
+    }
+  };
   const [rows, publishedReviews, info] = await Promise.all([
-    pages((from, to) => client.from('restaurants').select(columns).order('id')
-      .range(from, to).overrideTypes<AdminRow[], { merge: false }>()),
+    loadRestaurantRows(),
     pages((from, to) => client.from('reviews').select('restaurant_id').eq('status', 'published')
       .order('id').range(from, to).overrideTypes<{ restaurant_id: string | null }[], { merge: false }>()),
     pages((from, to) => client.from('restaurant_initial_info').select(infoColumns)
@@ -117,6 +146,19 @@ export async function loadAdminRestaurants(client = supabase, storage?: Storage)
   return rows.map((row) => fromRow(row, counts.get(row.id), infoByRestaurant.get(row.id)));
 }
 
+export type SaveAdminRestaurantResult = {
+  rows: AdminRestaurant[];
+  saved: AdminRestaurant;
+  warning?: string;
+};
+
+function isMissingOfficialUrlColumn(error: unknown) {
+  if (!error || typeof error !== 'object') return false;
+  const detail = error as { code?: string; message?: string; details?: string; hint?: string };
+  const text = [detail.message, detail.details, detail.hint].filter(Boolean).join(' ');
+  return text.includes('official_url') && ['42703', 'PGRST204'].includes(detail.code ?? '');
+}
+
 async function saveRestaurantRow(
   rows: AdminRestaurant[], row: AdminRestaurant | undefined, status: Status,
   form: RestaurantForm | undefined, client: typeof supabase, storage?: Storage,
@@ -124,6 +166,7 @@ async function saveRestaurantRow(
   const id = row?.restaurant.id ?? crypto.randomUUID();
   if (form) form = { ...form, name: form.name.trim(), area: form.area.trim() };
   let saved: AdminRestaurant;
+  let warning: string | undefined;
   if (client) {
     const values = form ? {
       name: form.name, name_en: form.nameEn, genre: form.genre, region: form.region,
@@ -139,16 +182,29 @@ async function saveRestaurantRow(
       reservation_status: form.reservationStatus ?? null, reservation_required: form.reservationStatus === '要予約',
       reservation_url: form.reservationUrl || null, smoking_policy: form.smokingPolicy ?? null,
       receipt_available: form.receiptAvailable,
+      ...(form.officialUrl?.trim() ? { official_url: form.officialUrl.trim() } : {}),
     } : {};
-    let query = row
-      ? client.from('restaurants').update({ ...values, status }).eq('id', id).eq('status', row.status)
-      : client.from('restaurants').insert({ ...values, id, status });
-    if (row) {
-      query = row.updatedAt
-        ? query.eq('updated_at', row.updatedAt)
-        : query.is('updated_at', null);
+    const runQuery = (valuesToSave: typeof values) => {
+      let query = row
+        ? client.from('restaurants').update({ ...valuesToSave, status }).eq('id', id).eq('status', row.status)
+        : client.from('restaurants').insert({ ...valuesToSave, id, status });
+      if (row) {
+        query = row.updatedAt
+          ? query.eq('updated_at', row.updatedAt)
+          : query.is('updated_at', null);
+      }
+      const selectedColumns = 'official_url' in valuesToSave ? `${columns},official_url` : columns;
+      return query.select(selectedColumns).single().overrideTypes<AdminRow, { merge: false }>();
+    };
+    let { data, error } = await runQuery(values);
+    if (error && 'official_url' in values && isMissingOfficialUrlColumn(error)) {
+      const valuesWithoutOfficialUrl = { ...values };
+      delete valuesWithoutOfficialUrl.official_url;
+      ({ data, error } = await runQuery(valuesWithoutOfficialUrl));
+      if (!error && data) {
+        warning = '店舗情報は保存しましたが、公式URLは保存できませんでした。DBに公式URL用の列を追加した後、もう一度入力してください。';
+      }
     }
-    const { data, error } = await query.select(columns).single().overrideTypes<AdminRow, { merge: false }>();
     if (error || !data) throw new Error('店舗を保存できませんでした。最新の状態を確認してください。');
     saved = fromRow(data, row?.publishedReviewCount, row?.initialInfo);
   } else {
@@ -170,7 +226,7 @@ async function saveRestaurantRow(
   }
   const next = row ? rows.map((item) => item.restaurant.id === id ? saved : item) : [...rows, saved];
   if (!client) (storage ?? globalThis.localStorage).setItem(storageKey, JSON.stringify(next));
-  return { rows: next, saved };
+  return { rows: next, saved, warning };
 }
 
 export function saveAdminRestaurant(
@@ -192,6 +248,26 @@ export async function changeRestaurantStatus(
     if (missing.length) throw new Error(`編集フォームで入力してください。${missing.join('、')}`);
   }
   return (await saveRestaurantRow(rows, row, status, undefined, client, storage)).rows;
+}
+
+export async function saveAdminRestaurantWithInitialInfo(
+  rows: AdminRestaurant[], row: AdminRestaurant | undefined, form: RestaurantForm, status: Status,
+  info?: InitialInfoFields, infoId?: string,
+  client = supabase, storage?: Storage,
+): Promise<SaveAdminRestaurantResult> {
+  const result = await saveAdminRestaurant(rows, row, form, status, client, storage);
+  if (!info) return result;
+  try {
+    const nextRows = await saveInitialInfo(result.rows, result.saved, info, infoId, client, storage);
+    const saved = nextRows.find((item) => item.restaurant.id === result.saved.restaurant.id) ?? result.saved;
+    return { rows: nextRows, saved, warning: result.warning };
+  } catch {
+    const initialInfoWarning = '店舗情報は保存しましたが、初期情報は保存できませんでした。初期情報欄からもう一度保存してください。';
+    return {
+      ...result,
+      warning: [result.warning, initialInfoWarning].filter(Boolean).join(' '),
+    };
+  }
 }
 
 export async function saveInitialInfo(

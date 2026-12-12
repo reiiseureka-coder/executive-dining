@@ -2,8 +2,9 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { createClient } from '@supabase/supabase-js';
 import {
-  changeRestaurantStatus, filterRestaurants, initialInfoVisibility, loadAdminRestaurants,
-  saveAdminRestaurant, saveInitialInfo,
+  changeRestaurantStatus, filterRestaurants, hasDuplicateRestaurantName, initialInfoVisibility,
+  loadAdminRestaurants, restaurantFieldOptions, saveAdminRestaurant,
+  saveAdminRestaurantWithInitialInfo, saveInitialInfo,
 } from '../src/lib/adminRestaurants.ts';
 
 function memoryStorage() {
@@ -93,4 +94,67 @@ test('configured database counts published reviews for drafts and sends a status
   assert.equal(writes[0].filters.get('id'), 'eq.db-1');
   assert.equal(writes[0].filters.get('status'), 'eq.draft');
   assert.equal(writes[0].filters.get('updated_at'), 'is.null');
+});
+
+
+test('quick add helpers warn on duplicate names and offer existing area and price values', async () => {
+  const storage = memoryStorage();
+  const rows = await loadAdminRestaurants(null, storage);
+  assert.equal(hasDuplicateRestaurantName(` ${rows[0].restaurant.name} `, rows.map((row) => row.restaurant.name)), true);
+  assert.equal(hasDuplicateRestaurantName('新しい店舗', rows.map((row) => row.restaurant.name)), false);
+  assert.ok(restaurantFieldOptions(rows, 'area').includes(rows[0].restaurant.area));
+  assert.ok(restaurantFieldOptions(rows, 'priceRange').includes(rows[0].restaurant.priceRange));
+
+  const form = {
+    ...rows[0].restaurant,
+    name: 'クイック追加テスト',
+    area: '名駅',
+    address: '愛知県名古屋市中村区名駅1-1-1',
+    nearestStation: '名古屋駅',
+    priceRange: '¥10,000〜¥25,000',
+    officialUrl: 'https://example.com/',
+    receiptAvailable: null,
+  };
+  const info = { summary: '運営の要約', source_service: '公式サイト（example.com）', source_checked_on: '2026-12-12' };
+  const result = await saveAdminRestaurantWithInitialInfo(rows, undefined, form, 'published', info, undefined, null, storage);
+  assert.equal(result.saved.restaurant.officialUrl, 'https://example.com/');
+  assert.equal(result.saved.initialInfo[0].summary, '運営の要約');
+  assert.equal(initialInfoVisibility(result.saved), '表示中');
+});
+
+test('official URL save falls back before migration 0007 is applied', async () => {
+  const writes = [];
+  const client = createClient('http://localhost:54321', 'test-key', {
+    auth: { persistSession: false, autoRefreshToken: false },
+    global: { fetch: async (input, init) => {
+      const request = new Request(input, init);
+      const body = await request.json();
+      writes.push(body);
+      if ('official_url' in body) {
+        return Response.json(
+          { code: 'PGRST204', message: "Could not find the 'official_url' column of 'restaurants' in the schema cache" },
+          { status: 400 },
+        );
+      }
+      return Response.json({
+        id: body.id, name: body.name, genre: body.genre, region: body.region, area: body.area,
+        address: body.address, nearest_station: body.nearest_station,
+        private_room_type: body.private_room_type, price_range: body.price_range,
+        status: body.status, updated_at: '2026-12-12T13:00:00Z', receipt_available: null,
+      }, { status: 201 });
+    } },
+  });
+  const storage = memoryStorage();
+  const rows = await loadAdminRestaurants(null, storage);
+  const form = {
+    ...rows[0].restaurant,
+    name: '公式URLフォールバック',
+    officialUrl: 'https://example.com/',
+    receiptAvailable: null,
+  };
+  const result = await saveAdminRestaurant(rows, undefined, form, 'draft', client, storage);
+  assert.equal(writes.length, 2);
+  assert.equal(writes[0].official_url, 'https://example.com/');
+  assert.equal('official_url' in writes[1], false);
+  assert.match(result.warning, /公式URLは保存できませんでした/);
 });

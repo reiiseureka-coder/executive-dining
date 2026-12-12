@@ -1,7 +1,10 @@
 import { Children, cloneElement, isValidElement, useId, useRef, useState, type ReactElement } from 'react';
-import { Building2, Lock, Clock, Phone, Star } from 'lucide-react';
+import { Building2, Lock, Clock, Phone, Star, FileText } from 'lucide-react';
 import { readDraft } from '../lib/drafts';
-import { missingRestaurantFields, statusLabels, type AdminRestaurant, type RestaurantForm, type Status } from '../lib/adminRestaurants';
+import {
+  hasDuplicateRestaurantName, initialInfoVisibility, missingRestaurantFields, statusLabels,
+  type AdminRestaurant, type InitialInfoFields, type RestaurantForm, type Status,
+} from '../lib/adminRestaurants';
 
 const GENRES = ['寿司', '日本料理', '京懐石', '日本料理・創作', '鉄板焼・ステーキ', 'フレンチ', 'フレンチ・創作', 'イタリアン', '中国料理', '焼肉', 'しゃぶしゃぶ', '天ぷら', 'うなぎ', 'その他'];
 const REGIONS = ['関東', '関西', '東海', '九州', '北海道・東北', '中国・四国'] as const;
@@ -39,6 +42,7 @@ const INITIAL: RestaurantForm = {
   dressCode: 'スマートカジュアル',
   reservationStatus: '要予約',
   reservationUrl: '',
+  officialUrl: '',
   smokingPolicy: '禁煙',
   receiptAvailable: null,
 };
@@ -83,11 +87,21 @@ const inputCls = "w-full border border-slate-200 rounded-xl px-4 py-2.5 text-sm 
 
 const selectCls = "w-full border border-slate-200 rounded-xl px-4 py-2.5 text-sm focus:outline-none focus:border-indigo-400 transition-colors bg-white appearance-none cursor-pointer";
 
-export default function AdminRestaurantForm({ row, local, busy, onSave }: {
+function todayInTokyo() {
+  return new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Tokyo' }).format(new Date());
+}
+
+export default function AdminRestaurantForm({
+  row, local, busy, areaOptions = [], priceRangeOptions = [], existingNames = [], initialInfoDraft, onSave,
+}: {
   row?: AdminRestaurant;
   local: boolean;
   busy: boolean;
-  onSave: (form: RestaurantForm, status: Status) => void;
+  areaOptions?: string[];
+  priceRangeOptions?: string[];
+  existingNames?: string[];
+  initialInfoDraft?: InitialInfoFields;
+  onSave: (form: RestaurantForm, status: Status, initialInfo?: InitialInfoFields) => void;
 }) {
   const [form, setForm] = useState<RestaurantForm>(() => {
     if (row) return { ...row.restaurant, receiptAvailable: row.receiptAvailable };
@@ -97,6 +111,15 @@ export default function AdminRestaurantForm({ row, local, busy, onSave }: {
   const [validation, setValidation] = useState<string[]>([]);
   const [tagInput, setTagInput] = useState('');
   const [sceneInput, setSceneInput] = useState('');
+  const areaListId = useId();
+  const priceRangeListId = useId();
+  const existingInitialInfo = row?.initialInfo[0];
+  const [initialInfo, setInitialInfo] = useState<InitialInfoFields>(() => initialInfoDraft ?? {
+    summary: existingInitialInfo?.summary ?? '',
+    source_service: existingInitialInfo?.source_service ?? '',
+    source_checked_on: existingInitialInfo?.source_checked_on ?? todayInTokyo(),
+  });
+  const duplicateName = hasDuplicateRestaurantName(form.name, existingNames);
 
   const update = <K extends keyof RestaurantForm,>(key: K, value: RestaurantForm[K]) =>
     setForm((prev) => ({ ...prev, [key]: value }));
@@ -132,9 +155,21 @@ export default function AdminRestaurantForm({ row, local, busy, onSave }: {
   };
 
   function save(status: Status) {
-    const missing = missingRestaurantFields(form);
+    const missing: string[] = [...missingRestaurantFields(form)];
+    const hasInitialInfoInput = Boolean(initialInfo.summary.trim() || initialInfo.source_service.trim());
+    if (existingInitialInfo || hasInitialInfoInput) {
+      if (!initialInfo.summary.trim()) missing.push('初期情報の要約');
+      if (!initialInfo.source_service.trim()) missing.push('初期情報の出典');
+      if (!initialInfo.source_checked_on) missing.push('初期情報の確認日');
+    }
     setValidation(missing);
-    if (!missing.length && ref.current?.reportValidity()) onSave(form, status);
+    if (missing.length || !ref.current?.reportValidity()) return;
+    if (duplicateName && !window.confirm(`同名の店舗「${form.name.trim()}」が既に登録されています。このまま保存しますか？`)) return;
+    onSave(form, status, hasInitialInfoInput ? {
+      summary: initialInfo.summary.trim(),
+      source_service: initialInfo.source_service.trim(),
+      source_checked_on: initialInfo.source_checked_on,
+    } : undefined);
   }
 
   return (
@@ -160,6 +195,9 @@ export default function AdminRestaurantForm({ row, local, busy, onSave }: {
             <input type="text" value={form.nameEn} onChange={(e) => update('nameEn', e.target.value)} placeholder="Ginza Kyubey" className={inputCls} />
           </Field>
         </div>
+        {duplicateName && (
+          <p role="alert" className="text-sm text-amber-700">同名の店舗が既に登録されています。保存前に確認してください。</p>
+        )}
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
           <Field label="料理ジャンル" required>
             <select value={form.genre} onChange={(e) => update('genre', e.target.value)} className={selectCls}>
@@ -175,7 +213,12 @@ export default function AdminRestaurantForm({ row, local, busy, onSave }: {
             </select>
           </Field>
           <Field label="エリア" required>
-            <input type="text" required value={form.area} onChange={(e) => update('area', e.target.value)} placeholder="銀座 / 六本木 / 梅田..." className={inputCls} />
+            <div>
+              <input type="text" required list={areaListId} value={form.area} onChange={(e) => update('area', e.target.value)} placeholder="名駅 / 伏見 / 栄..." className={inputCls} />
+              <datalist id={areaListId}>
+                {areaOptions.map((area) => <option key={area} value={area} />)}
+              </datalist>
+            </div>
           </Field>
         </div>
         <Field label="住所" required>
@@ -259,10 +302,21 @@ export default function AdminRestaurantForm({ row, local, busy, onSave }: {
             ))}
           </div>
         </Field>
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-          <Field label="予約URL">
-            <input type="url" className={inputCls} value={form.reservationUrl ?? ''} onChange={(e) => update('reservationUrl', e.target.value)} />
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <Field label="公式URL">
+            <div>
+              <input type="url" className={inputCls} value={form.officialUrl ?? ''} onChange={(e) => update('officialUrl', e.target.value)} placeholder="https://example.com/" />
+              <p className="mt-1 text-xs text-slate-500">店舗や運営会社の公式ページです。</p>
+            </div>
           </Field>
+          <Field label="予約URL">
+            <div>
+              <input type="url" className={inputCls} value={form.reservationUrl ?? ''} onChange={(e) => update('reservationUrl', e.target.value)} placeholder="https://example.com/reserve" />
+              <p className="mt-1 text-xs text-slate-500">予約専用ページが公式URLと別にある場合に入力します。</p>
+            </div>
+          </Field>
+        </div>
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
           <Field label="喫煙">
             <select className={selectCls} value={form.smokingPolicy ?? ''} onChange={(e) => update('smokingPolicy', (e.target.value || null) as RestaurantForm['smokingPolicy'])}>
               <option value="">未確認</option>
@@ -330,7 +384,12 @@ export default function AdminRestaurantForm({ row, local, busy, onSave }: {
       <Section title="価格と営業" icon={Clock}>
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
           <Field label="価格帯（表示用）" required>
-            <input type="text" required value={form.priceRange} onChange={(e) => update('priceRange', e.target.value)} placeholder="¥20,000〜¥35,000" className={inputCls} />
+            <div>
+              <input type="text" required list={priceRangeListId} value={form.priceRange} onChange={(e) => update('priceRange', e.target.value)} placeholder="¥10,000〜¥25,000" className={inputCls} />
+              <datalist id={priceRangeListId}>
+                {priceRangeOptions.map((priceRange) => <option key={priceRange} value={priceRange} />)}
+              </datalist>
+            </div>
           </Field>
           <Field label="1名あたり平均単価（円）">
             <input type="number" value={form.avgPricePerPerson || ''} onChange={(e) => update('avgPricePerPerson', Number(e.target.value))} min={0} placeholder="30000" className={inputCls} />
@@ -407,6 +466,41 @@ export default function AdminRestaurantForm({ row, local, busy, onSave }: {
             <img src={form.imageUrl} alt="preview" className="w-full h-full object-cover" />
           </div>
         )}
+      </Section>
+      <Section title="初期情報" icon={FileText}>
+        <p className="text-sm text-slate-500">
+          外部口コミの転載ではなく、会食の観点で運営がまとめた要約と出典を入力してください。
+          {!existingInitialInfo && '入力は任意です。入力する場合は3項目すべてを入れてください。'}
+        </p>
+        {row && <p className="text-sm text-slate-500">公開口コミ {row.publishedReviewCount} 件 ／ {initialInfoVisibility(row)}</p>}
+        <Field label="初期情報の要約">
+          <textarea
+            rows={4}
+            value={initialInfo.summary}
+            onChange={(e) => setInitialInfo((prev) => ({ ...prev, summary: e.target.value }))}
+            placeholder="個室の条件、予算感、会食で使いやすい点や注意点を、運営の言葉でまとめてください。"
+            className={`${inputCls} resize-none`}
+          />
+        </Field>
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <Field label="初期情報の出典">
+            <input
+              type="text"
+              value={initialInfo.source_service}
+              onChange={(e) => setInitialInfo((prev) => ({ ...prev, source_service: e.target.value }))}
+              placeholder="公式サイト（example.com）"
+              className={inputCls}
+            />
+          </Field>
+          <Field label="初期情報の確認日">
+            <input
+              type="date"
+              value={initialInfo.source_checked_on}
+              onChange={(e) => setInitialInfo((prev) => ({ ...prev, source_checked_on: e.target.value }))}
+              className={inputCls}
+            />
+          </Field>
+        </div>
       </Section>
     </form>
   );

@@ -37,6 +37,7 @@ export type RestaurantRow = {
   dress_code: Restaurant["dressCode"] | null;
   reservation_status: string | null;
   reservation_url: string | null;
+  official_url?: string | null;
   smoking_policy: string | null;
   created_at: Restaurant["createdAt"] | null;
   reservation_required: boolean | null;
@@ -97,6 +98,7 @@ export function toRestaurant(row: RestaurantRow): Restaurant {
           ? "要予約"
           : null,
     reservationUrl: row.reservation_url ?? undefined,
+    officialUrl: row.official_url ?? undefined,
     smokingPolicy:
       row.smoking_policy === "喫煙可" ||
       row.smoking_policy === "喫煙室あり" ||

@@ -78,11 +78,11 @@ test('admin list, filters, confirmed status changes and editor navigation', {
   await page.getByRole('heading', { name: `${restaurantName}の編集` }).waitFor();
   assert.equal(await page.getByLabel('店舗名（日本語）').inputValue(), restaurantName);
   await page.getByText('状態：下書き', { exact: true }).waitFor();
-  await page.getByLabel('要約').fill('検証用の要約');
-  await page.getByLabel('出典サービス').fill('検証用サービス');
-  await page.getByLabel('確認日').fill('2026-11-29');
-  await page.getByRole('button', { name: '初期情報を保存' }).click();
-  await page.getByText('初期情報を保存しました。').waitFor();
+  await page.getByLabel('初期情報の要約').fill('検証用の要約');
+  await page.getByLabel('初期情報の出典').fill('検証用サービス');
+  await page.getByLabel('初期情報の確認日').fill('2026-11-29');
+  await page.getByRole('button', { name: '下書きとして保存' }).click();
+  await page.getByText('店舗情報を保存しました。').waitFor();
   await page.getByRole('button', { name: '一覧に戻る' }).click();
   await row.getByRole('cell', { name: '非表示', exact: true }).waitFor();
 
@@ -98,9 +98,30 @@ test('admin list, filters, confirmed status changes and editor navigation', {
 
   await page.getByRole('button', { name: '新規登録' }).click();
   await page.getByRole('button', { name: '下書きとして保存' }).click();
-  assert.match(await page.getByRole('alert').innerText(), /店舗名（日本語）.*エリア.*住所/);
+  assert.match(await page.getByRole('alert').first().innerText(), /店舗名（日本語）.*エリア.*住所/);
+  await page.getByLabel('店舗名（日本語）').fill(restaurantName);
+  await page.getByText('同名の店舗が既に登録されています。保存前に確認してください。').waitFor();
+  await page.getByLabel('店舗名（日本語）').fill('クイック追加テスト');
+  await page.getByLabel('地方').selectOption('東海');
+  const areaInput = page.getByLabel('エリア', { exact: true });
+  assert.ok(await areaInput.evaluate((input) => input.list?.options.length > 0));
+  await areaInput.fill('名駅');
+  await page.getByLabel('住所').fill('愛知県名古屋市中村区名駅1-1-1');
+  await page.getByLabel('最寄り駅').fill('名古屋駅');
+  const priceInput = page.getByLabel('価格帯（表示用）');
+  assert.ok(await priceInput.evaluate((input) => input.list?.options.length > 0));
+  await priceInput.fill('¥10,000〜¥25,000');
+  await page.getByLabel('公式URL').fill('https://example.com/');
+  await page.getByLabel('初期情報の要約').fill('会食の観点でまとめた運営の要約です。');
+  await page.getByLabel('初期情報の出典').fill('公式サイト（example.com）');
+  await page.getByLabel('初期情報の確認日').fill('2026-12-12');
+  page.once('dialog', (dialog) => dialog.accept());
+  await page.getByRole('button', { name: '公開として保存' }).click();
+  await page.getByText('店舗情報を保存しました。').waitFor();
   await page.getByRole('button', { name: '一覧に戻る' }).click();
   await table.waitFor();
+  const quickRow = table.getByRole('row').filter({ has: page.getByRole('rowheader', { name: 'クイック追加テスト', exact: true }) });
+  await quickRow.getByRole('cell', { name: '表示中', exact: true }).waitFor();
 
   await page.getByRole('button', { name: '口コミ審査' }).click();
   await page.getByText('口コミ審査は準備中です。').waitFor();

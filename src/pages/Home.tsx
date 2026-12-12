@@ -17,6 +17,17 @@ export default function Home({ onNavigate }: HomeProps) {
   const listing = useRestaurants();
   const restaurants = listing?.restaurants ?? [];
   const isSample = listing?.source === "sample";
+  const nagoyaAreas = [...restaurants
+    .filter((restaurant) => restaurant.address.includes("名古屋市"))
+    .reduce((counts, restaurant) => {
+      const area = restaurant.area.trim();
+      if (area) counts.set(area, (counts.get(area) ?? 0) + 1);
+      return counts;
+    }, new Map<string, number>())]
+    .sort(([areaA, countA], [areaB, countB]) => countB - countA || areaA.localeCompare(areaB, "ja"))
+    .slice(0, 4)
+    .map(([area]) => area)
+    .join("・");
   return (
     <>
       <section className="home-hero page-width">
@@ -100,7 +111,7 @@ export default function Home({ onNavigate }: HomeProps) {
         <div className="area-list">
           {[
             { name: "東京", sub: "銀座・六本木・恵比寿・新宿", q: "東京" },
-            { name: "京都", sub: "南禅寺", q: "京都" },
+            { name: "名古屋", sub: nagoyaAreas || "名駅・伏見・栄・丸の内", q: "名古屋" },
             { name: "大阪", sub: "北堀江", q: "大阪" },
           ].map((area) => (
             <button
