@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   ArrowLeft,
   Bookmark,
@@ -15,6 +15,9 @@ import type { Page } from "../types";
 import { reviews as allReviews } from "../data/mockData";
 import { useRestaurants } from "../hooks/useRestaurants";
 import { useSavedRestaurants } from "../hooks/useSavedRestaurants";
+import { useAuth } from "../contexts/auth";
+import { isMissingColumn, loadMemberProfile, type MemberProfile } from "../lib/members";
+import { supabase } from "../lib/supabase";
 import { readDraft } from "../lib/drafts";
 import SampleNotice from "../components/SampleNotice";
 import StarRating from "../components/StarRating";
@@ -29,8 +32,6 @@ interface DetailProps {
   onNavigate: (page: Page, id?: string, params?: { compare?: string }) => void;
 }
 const initialDraft = {
-  author: "",
-  authorRole: "",
   rating: 0,
   comment: "",
   occasion: "",
@@ -68,6 +69,19 @@ export default function Detail({ restaurantId, onNavigate }: DetailProps) {
     (entry) => isSample && entry.restaurantId === restaurantId,
   );
   const { savedIds, toggleSaved, storageWarning } = useSavedRestaurants();
+  const { user, loading: authLoading } = useAuth();
+  const userId = user?.id;
+  const [profileResult, setProfileResult] = useState<{
+    id: string;
+    profile?: MemberProfile | null;
+    error?: string;
+  }>();
+  const currentProfile = profileResult?.id === userId ? profileResult : undefined;
+  const member = currentProfile?.profile;
+  const canPost = Boolean(member?.initials?.trim() && member.occupation?.trim() && member.region?.trim());
+  const [submitting, setSubmitting] = useState(false);
+  const submissionInProgress = useRef(false);
+  const [submittedBy, setSubmittedBy] = useState<string>();
   const draftKey = `executive-dining:review-draft:${restaurantId}`;
   const [draft, setDraft] = useState(() => readDraft(draftKey, initialDraft));
   const [tab, setTab] = useState<"info" | "reviews" | "write">("info");
@@ -85,6 +99,17 @@ export default function Detail({ restaurantId, onNavigate }: DetailProps) {
       cancelled = true;
     };
   }, [restaurantId, isSample]);
+  useEffect(() => {
+    if (tab !== "write" || !userId || isSample) return;
+    let active = true;
+    loadMemberProfile(userId).then((profile) => {
+      if (active) setProfileResult({ id: userId, profile });
+    }).catch((error: Error) => {
+      if (active) setProfileResult({ id: userId, error: error.message });
+    });
+    return () => { active = false; };
+  }, [userId, isSample, tab]);
+
   if (!listing)
     return (
       <p className="page-width empty-state" role="status">店舗を読み込み中…</p>
@@ -105,42 +130,65 @@ export default function Detail({ restaurantId, onNavigate }: DetailProps) {
     setFeedback("");
     setError("");
   };
-  const saveDraft = (event: React.FormEvent) => {
+  function saveDraft() {
+    setError("");
+    setFeedback("");
+    try {
+      localStorage.setItem(draftKey, JSON.stringify(draft));
+      setFeedback("このブラウザに下書きを保存しました。");
+    } catch {
+      setError("下書きを保存できませんでした。入力内容はこの画面に残っています。");
+    }
+  }
+
+  async function submitReview(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    if (!supabase || !userId || !member || !canPost || submissionInProgress.current) return;
     setFeedback("");
     setError("");
-    if (
-      !draft.author.trim() ||
-      !draft.comment.trim() ||
-      draft.rating < 1 ||
-      draft.rating > 5 ||
-      !draft.occasion ||
-      !draft.partySize ||
-      !draft.priceSpent
-    ) {
-      setError(
-        "お名前・本文・総合評価に加え、利用目的・人数・1人あたりの支払い帯を入力してください。利用文脈があると、読む人が自分の会食に当てはめて判断できます。",
-      );
+    const partySize = Number(draft.partySize);
+    if (!draft.comment.trim() || !Number.isInteger(draft.rating) || draft.rating < 1 || draft.rating > 5 ||
+        !occasionOptions.includes(draft.occasion) || !Number.isInteger(partySize) ||
+        partySize < 1 || partySize > 100 || !priceBandOptions.includes(draft.priceSpent)) {
+      setError("本文・総合評価・利用目的・人数・1人あたりの支払い帯を入力してください。");
       return;
     }
+
+    submissionInProgress.current = true;
+    setSubmitting(true);
+    const fields = {
+      restaurant_id: restaurantId,
+      author_id: userId,
+      author_initials: member.initials,
+      author_occupation: member.occupation,
+      author_region: member.region,
+      status: "pending",
+      rating: draft.rating,
+      comment: draft.comment.trim(),
+      private_room_detail: draft.privateRoomDetail.trim() || null,
+      price_spent: draft.priceSpent,
+    };
     try {
-      localStorage.setItem(
-        draftKey,
-        JSON.stringify({
-          ...draft,
-          author: draft.author.trim(),
-          comment: draft.comment.trim(),
-        }),
-      );
-      setFeedback(
-        "このブラウザに下書きを保存しました。公開・送信はされていません。",
-      );
+      const first = await supabase.from("reviews").insert({
+        ...fields, occasion: draft.occasion, party_size: partySize,
+      });
+      // 追加列がない場合、DBは行を作成していないので従来の列だけで再送できる。
+      const result = isMissingColumn(first.error) ? await supabase.from("reviews").insert(fields) : first;
+      if (result.error) throw result.error;
+      setSubmittedBy(userId);
+      setDraft(initialDraft);
+      try {
+        localStorage.removeItem(draftKey);
+      } catch {
+        // 口コミの送信は完了している。
+      }
     } catch {
-      setError(
-        "下書きを保存できませんでした。ブラウザの保存設定や空き容量をご確認ください。入力内容はこの画面に残っています。",
-      );
+      setError("口コミを送信できませんでした。時間をおいて再度お試しください。");
+    } finally {
+      submissionInProgress.current = false;
+      setSubmitting(false);
     }
-  };
+  }
   return (
     <div className="page-width detail-page">
       <div className="detail-navigation">
@@ -317,7 +365,7 @@ export default function Detail({ restaurantId, onNavigate }: DetailProps) {
         {[
           { key: "info", label: "店舗情報" },
           { key: "reviews", label: isSample ? `口コミ例（${reviews.length}）` : `メンバー口コミ（${memberReviews.length}）` },
-          { key: "write", label: "口コミの下書き" },
+          { key: "write", label: "口コミを書く" },
         ].map(({ key, label }) => (
           <button
             key={key}
@@ -538,15 +586,14 @@ export default function Detail({ restaurantId, onNavigate }: DetailProps) {
                     .map((review) => (
                       <article key={review.id} className="review-example">
                         <div>
-                          <strong>
-                            {review.authorInitials || "メンバー"}
-                            {review.authorOccupation &&
-                              `（${review.authorOccupation}）`}
-                          </strong>
-                          <span>
-                            {review.visitMonth &&
-                              `${review.visitMonth.slice(0, 7).replace("-", "年")}月訪問`}
-                          </span>
+                          <div className="review-author">
+                            <strong>{review.authorInitials || "メンバー"}</strong>
+                            <span>{[review.authorOccupation, review.authorRegion].filter(Boolean).join(" ／ ")}</span>
+                            {review.authorIsFoundingMember && <span className="founding-member">初期メンバー</span>}
+                          </div>
+                          {review.visitMonth && (
+                            <span>{`${review.visitMonth.slice(0, 7).replace("-", "年")}月訪問`}</span>
+                          )}
                         </div>
                         <StarRating value={review.rating} readonly size={15} />
                         <p className="review-context">
@@ -556,7 +603,6 @@ export default function Detail({ restaurantId, onNavigate }: DetailProps) {
                             review.priceSpent
                               ? `1人あたり ${review.priceSpent}`
                               : null,
-                            review.authorRegion,
                           ]
                             .filter(Boolean)
                             .join(" ／ ")}
@@ -578,114 +624,111 @@ export default function Detail({ restaurantId, onNavigate }: DetailProps) {
       )}
       {tab === "write" && (
         <section className="review-section">
-          <h2>口コミの下書き</h2>
-          <p className="sample-caption">
-            入力内容は保存ボタンを押すと、このブラウザ内にのみ保存されます。公開投稿・送信はされません。共有端末では個人情報を入力しないでください。
-          </p>
-          <form className="review-form" onSubmit={saveDraft}>
-            <div className="review-form-row">
-              <label>
-                お名前（必須）
-                <input
-                  required
-                  maxLength={80}
-                  value={draft.author}
-                  onChange={(event) => update("author", event.target.value)}
-                />
-              </label>
-              <label>
-                役職・立場の属性帯（任意・個人が特定されない範囲で）
-                <input
-                  maxLength={100}
-                  value={draft.authorRole}
-                  onChange={(event) => update("authorRole", event.target.value)}
-                />
-              </label>
-            </div>
-            <fieldset>
-              <legend>総合評価（必須）</legend>
-              <StarRating
-                value={draft.rating}
-                onChange={(value) => update("rating", value)}
-                size={26}
-              />
-            </fieldset>
-            <div className="review-form-row">
-              <label>
-                利用目的（必須）
-                <select
-                  required
-                  value={draft.occasion}
-                  onChange={(event) => update("occasion", event.target.value)}
-                >
-                  <option value="">選択してください</option>
-                  {occasionOptions.map((option) => (
-                    <option key={option}>{option}</option>
-                  ))}
-                </select>
-              </label>
-              <label>
-                人数（必須）
-                <input
-                  required
-                  type="number"
-                  min={1}
-                  max={100}
-                  value={draft.partySize}
-                  onChange={(event) => update("partySize", event.target.value)}
-                  placeholder="例：4"
-                />
-              </label>
-            </div>
-            <label>
-              本文（必須）
-              <textarea
-                required
-                rows={5}
-                maxLength={5000}
-                value={draft.comment}
-                onChange={(event) => update("comment", event.target.value)}
-              />
-            </label>
-            <label>
-              個室について
-              <textarea
-                rows={3}
-                maxLength={2000}
-                value={draft.privateRoomDetail}
-                onChange={(event) =>
-                  update("privateRoomDetail", event.target.value)
-                }
-              />
-            </label>
-            <label>
-              1人あたりの支払い帯（必須・飲み物やサービス料込み）
-              <select
-                required
-                value={draft.priceSpent}
-                onChange={(event) => update("priceSpent", event.target.value)}
-              >
-                <option value="">選択してください</option>
-                {priceBandOptions.map((option) => (
-                  <option key={option}>{option}</option>
-                ))}
-              </select>
-            </label>
-            {error && (
-              <p role="alert" className="form-error">
-                {error}
-              </p>
-            )}
-            {feedback && (
-              <p role="status" className="sample-notice">
-                {feedback}
-              </p>
-            )}
-            <button className="primary-button" type="submit">
-              <Save size={16} />
-              下書きをこのブラウザに保存
-            </button>
-          </form>
+          <h2>口コミを書く</h2>
+          {submittedBy && submittedBy === userId ? (
+            <p role="status">口コミを受け付けました。審査後に公開されます。</p>
+          ) : authLoading ? (
+            <p role="status">ログイン状態を確認中…</p>
+          ) : !userId ? (
+            <p>口コミの投稿には<a className="underline" href="#/profile">ログイン</a>が必要です。</p>
+          ) : isSample ? (
+            <p>サンプル店舗には口コミを投稿できません。</p>
+          ) : !currentProfile ? (
+            <p role="status">プロフィールを確認中…</p>
+          ) : currentProfile.error ? (
+            <p role="alert" className="form-error">{currentProfile.error}</p>
+          ) : !canPost ? (
+            <p>投稿前に<a className="underline" href="#/profile">プロフィール</a>でイニシャル・職種・地域を登録してください。</p>
+          ) : (
+            <form className="review-form" onSubmit={submitReview}>
+              <p className="sample-caption">口コミにはプロフィールのイニシャル・職種・地域が掲載されます。下書きはこのブラウザに保存できます。</p>
+              <fieldset disabled={submitting} className="review-fields space-y-5">
+                <fieldset>
+                  <legend>総合評価（必須）</legend>
+                  <StarRating
+                    value={draft.rating}
+                    onChange={(value) => update("rating", value)}
+                    size={26}
+                  />
+                </fieldset>
+                <div className="review-form-row">
+                  <label>
+                    利用目的（必須）
+                    <select
+                      required
+                      value={draft.occasion}
+                      onChange={(event) => update("occasion", event.target.value)}
+                    >
+                      <option value="">選択してください</option>
+                      {occasionOptions.map((option) => (
+                        <option key={option}>{option}</option>
+                      ))}
+                    </select>
+                  </label>
+                  <label>
+                    人数（必須）
+                    <input
+                      required
+                      type="number"
+                      min={1}
+                      max={100}
+                      value={draft.partySize}
+                      onChange={(event) => update("partySize", event.target.value)}
+                      placeholder="例：4"
+                    />
+                  </label>
+                </div>
+                <label>
+                  本文（必須）
+                  <span className="review-prompt">
+                    店内の静かさはどうでしたか。会計はしやすかったですか（請求書払い・領収書・カード可否）。
+                    どんな場面に向いていますか／向いていませんか。
+                  </span>
+                  <textarea
+                    required
+                    rows={5}
+                    maxLength={5000}
+                    value={draft.comment}
+                    onChange={(event) => update("comment", event.target.value)}
+                  />
+                </label>
+                <label>
+                  個室について
+                  <span className="review-prompt">個室の仕切りはどの程度でしたか（完全個室／半個室／隣の声の聞こえ方）。</span>
+                  <textarea
+                    rows={3}
+                    maxLength={2000}
+                    value={draft.privateRoomDetail}
+                    onChange={(event) =>
+                      update("privateRoomDetail", event.target.value)
+                    }
+                  />
+                </label>
+                <label>
+                  1人あたりの支払い帯（必須・飲み物やサービス料込み）
+                  <select
+                    required
+                    value={draft.priceSpent}
+                    onChange={(event) => update("priceSpent", event.target.value)}
+                  >
+                    <option value="">選択してください</option>
+                    {priceBandOptions.map((option) => (
+                      <option key={option}>{option}</option>
+                    ))}
+                  </select>
+                </label>
+                <div className="flex flex-wrap gap-3">
+                  <button className="primary-button" type="submit">{submitting ? "送信中…" : "審査に送信する"}</button>
+                  <button className="outline-button" type="button" onClick={saveDraft}>
+                    <Save size={16} />
+                    下書きをこのブラウザに保存
+                  </button>
+                </div>
+              </fieldset>
+              {error && <p role="alert" className="form-error">{error}</p>}
+              {feedback && <p role="status" className="sample-notice">{feedback}</p>}
+            </form>
+          )}
         </section>
       )}
       <nav className="detail-action-bar" aria-label="店舗アクション">

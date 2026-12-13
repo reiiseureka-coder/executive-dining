@@ -5,6 +5,7 @@ import {
   type AdminRestaurant, type InitialInfo, type InitialInfoFields, type RestaurantForm, type Status,
 } from '../lib/adminRestaurants';
 import { supabase } from '../lib/supabase';
+import AdminMembers, { AdminReviews } from './AdminMembers';
 import AdminRestaurantForm from './AdminRestaurantForm';
 
 const control = 'rounded-lg border border-slate-300 bg-white px-3 py-2';
@@ -53,7 +54,7 @@ function InitialInfoForm({ info, busy, onSave }: {
 export default function Admin() {
   const [rows, setRows] = useState<AdminRestaurant[]>();
   const [editor, setEditor] = useState<{ id?: string }>();
-  const [section, setSection] = useState<'restaurants' | 'reviews'>('restaurants');
+  const [section, setSection] = useState<'restaurants' | 'reviews' | 'members'>('restaurants');
   const [name, setName] = useState('');
   const [status, setStatus] = useState('');
   const [area, setArea] = useState('');
@@ -125,16 +126,12 @@ export default function Admin() {
     <div className="page-width py-8 space-y-6">
       <h1 className="text-3xl">店舗管理</h1>
       {!supabase && <p className="sample-notice">サンプル環境です。変更はこのブラウザの管理画面に保存されます。</p>}
-      <nav aria-label="管理メニュー" className="flex gap-3">
+      <nav aria-label="管理メニュー" className="flex flex-wrap gap-3">
         <button type="button" className={button} aria-pressed={section === 'restaurants'} disabled={busy} onClick={() => { setSection('restaurants'); openEditor(); }}>店舗一覧</button>
         <button type="button" className={button} aria-pressed={section === 'reviews'} disabled={busy} onClick={() => setSection('reviews')}>口コミ審査</button>
+        <button type="button" className={button} aria-pressed={section === 'members'} disabled={busy} onClick={() => setSection('members')}>メンバー</button>
       </nav>
-      {section === 'reviews' ? (
-        <section aria-labelledby="review-management">
-          <h2 id="review-management" className="text-xl">口コミ審査</h2>
-          <p>口コミ審査は準備中です。</p>
-        </section>
-      ) : (
+      {section === 'reviews' ? <AdminReviews /> : section === 'members' ? <AdminMembers /> : (
         <>
           {error && <p role="alert" className="text-red-700">{error}</p>}
           {notice && <p role="status">{notice}</p>}

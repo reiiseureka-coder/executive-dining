@@ -1,7 +1,7 @@
 import { reviews } from '../data/mockData.ts';
 import type { Restaurant } from '../types/index.ts';
 import { getRestaurants, RESTAURANT_COLUMNS, toRestaurant, type RestaurantRow } from './restaurants.ts';
-import { supabase } from './supabase.ts';
+import { fetchPages, supabase } from './supabase.ts';
 
 export type Status = 'draft' | 'published' | 'withdrawn';
 export const statusLabels: Record<Status, string> = {
@@ -82,16 +82,6 @@ export function missingRestaurantFields(form: RestaurantForm) {
     .map((key) => required[key]);
 }
 
-async function pages<T>(query: (from: number, to: number) => PromiseLike<{ data: T[] | null; error: unknown }>) {
-  const rows: T[] = [];
-  for (;;) {
-    const { data, error } = await query(rows.length, rows.length + 99);
-    if (error || !data) throw new Error('管理データを取得できませんでした。');
-    if (!data.length) return rows;
-    rows.push(...data);
-  }
-}
-
 function fromRow(row: AdminRow, publishedReviewCount = 0, initialInfo: InitialInfo[] = []): AdminRestaurant {
   return {
     restaurant: toRestaurant(row), status: row.status, updatedAt: row.updated_at,
@@ -120,7 +110,7 @@ export async function loadAdminRestaurants(client = supabase, storage?: Storage)
       client.from('restaurants').select(selectedColumns).order('id')
         .range(from, to).overrideTypes<AdminRow[], { merge: false }>();
     try {
-      return await pages(
+      return await fetchPages(
         query(
           `${columns},official_url,station_walk_minutes,invoice_available,suitable_scenes,unsuitable_scenes,operator_comment`,
         ),
@@ -128,17 +118,17 @@ export async function loadAdminRestaurants(client = supabase, storage?: Storage)
     } catch {
       // 追加列（0007・0008）未適用の間も管理画面を使えるようにする
       try {
-        return await pages(query(`${columns},official_url`));
+        return await fetchPages(query(`${columns},official_url`));
       } catch {
-        return pages(query(columns));
+        return fetchPages(query(columns));
       }
     }
   };
   const [rows, publishedReviews, info] = await Promise.all([
     loadRestaurantRows(),
-    pages((from, to) => client.from('reviews').select('restaurant_id').eq('status', 'published')
+    fetchPages((from, to) => client.from('reviews').select('restaurant_id').eq('status', 'published')
       .order('id').range(from, to).overrideTypes<{ restaurant_id: string | null }[], { merge: false }>()),
-    pages((from, to) => client.from('restaurant_initial_info').select(infoColumns)
+    fetchPages((from, to) => client.from('restaurant_initial_info').select(infoColumns)
       .order('created_at').order('id').range(from, to).overrideTypes<InitialInfo[], { merge: false }>()),
   ]);
   const counts = new Map<string, number>();

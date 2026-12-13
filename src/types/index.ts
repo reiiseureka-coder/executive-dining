@@ -108,4 +108,4 @@ export interface UserProfile {
   createdAt: string;
 }
 
-export type Page = 'home' | 'search' | 'detail' | 'admin' | 'about' | 'compare';
+export type Page = 'home' | 'search' | 'detail' | 'admin' | 'about' | 'compare' | 'profile';

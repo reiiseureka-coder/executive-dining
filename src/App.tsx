@@ -9,6 +9,7 @@ import Search from "./pages/Search";
 import Detail from "./pages/Detail";
 import { useAdminAccess } from "./hooks/useAdminAccess";
 import Admin from "./pages/Admin";
+import Profile from "./pages/Profile";
 import About from "./pages/About";
 import Compare from "./pages/Compare";
 export type { SearchParams } from "./lib/search";
@@ -62,6 +63,7 @@ function Site() {
       detail: "店舗情報",
       about: "このサービスについて",
       admin: "店舗管理",
+      profile: "プロフィール",
       compare: "候補を比べる",
     };
     document.title = `${labels[route.page]} | Executive Dining`;
@@ -105,6 +107,7 @@ function Site() {
               ? "運営権限を確認できませんでした。" : "管理画面を利用するには運営アカウントでログインしてください。"}
           </p>
         ))}
+        {route.page === "profile" && <Profile />}
         {route.page === "about" && <About onNavigate={handleNavigate} />}
         {route.page === "compare" && (
           <Compare

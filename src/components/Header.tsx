@@ -155,6 +155,7 @@ export default function Header({ currentPage, onNavigate }: HeaderProps) {
               <p>
                 検索と候補保存はログインせずに使えます。候補・下書きはこのブラウザ内に保存されます。
               </p>
+              {user && <button className="outline-button" onClick={() => navigate("profile")}>プロフィール</button>}
               {!supabase ? (
                 <p className="sample-notice">ログイン機能は準備中です。</p>
               ) : (

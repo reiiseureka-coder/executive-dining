@@ -1,13 +1,13 @@
 import { supabase } from "./supabase.ts";
 
 // メンバー口コミ（公開分）の取得と論点チップ（P6・P7）。
-// occasion / party_size はマイグレーション0008で追加されるため、
-// 取得に失敗したら従来列だけで取り直す。
+// 0009、0008、従来のビューの順で取得する。
 export interface MemberReview {
   id: string;
   authorInitials: string;
   authorOccupation: string;
   authorRegion: string;
+  authorIsFoundingMember: boolean;
   visitMonth: string;
   rating: number;
   comment: string;
@@ -30,6 +30,7 @@ type ReviewRow = {
   author_initials: string | null;
   author_occupation: string | null;
   author_region: string | null;
+  author_is_founding_member?: boolean;
   visit_month: string | null;
   rating: number;
   service_quality: number | null;
@@ -54,6 +55,7 @@ function toReview(row: ReviewRow): MemberReview {
     authorInitials: row.author_initials ?? "",
     authorOccupation: row.author_occupation ?? "",
     authorRegion: row.author_region ?? "",
+    authorIsFoundingMember: row.author_is_founding_member ?? false,
     visitMonth: row.visit_month ?? "",
     rating: row.rating,
     comment: row.comment ?? "",
@@ -89,6 +91,7 @@ export async function getMemberReviews(
   };
   try {
     return (
+      (await load(`${baseColumns},occasion,party_size,author_is_founding_member`)) ??
       (await load(`${baseColumns},occasion,party_size`)) ??
       (await load(baseColumns)) ??
       []

@@ -1294,6 +1294,7 @@ figure {
   color: #586f4a;
 }
 .review-form input,
+.review-form select,
 .review-form textarea {
   display: block;
   width: 100%;
@@ -1719,4 +1720,61 @@ figure {
   }
   .compare-table { min-width: 480px; }
   .compare-table tbody th { width: 116px; }
+}
+
+.site-header,
+.brand,
+.site-footer,
+nav,
+button,
+[role="tab"],
+.outline-button,
+.primary-button,
+.detail-tabs,
+.area-chips,
+.topic-chips,
+.founding-member {
+  -webkit-user-select: none;
+  user-select: none;
+}
+
+input,
+textarea,
+select {
+  -webkit-user-select: auto;
+  user-select: auto;
+}
+
+.profile-page h1,
+.profile-page h2 {
+  color: #354b2e;
+  font-family: Georgia, "Hiragino Mincho ProN", "Yu Mincho", serif;
+}
+
+.review-author {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.review-form .review-fields:disabled {
+  opacity: .7;
+}
+
+.review-prompt {
+  display: block;
+  margin-top: 6px;
+  color: #727e67;
+}
+
+.founding-member,
+.review-example > div:first-child .founding-member {
+  display: inline-block;
+  border: 1px solid #cbd8bf;
+  padding: 2px 7px;
+  color: #354b2e;
+  background: #f1f4ee;
+  font-size: 11px;
+  white-space: nowrap;
 }
