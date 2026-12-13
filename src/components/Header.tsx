@@ -175,6 +175,29 @@ export default function Header({ currentPage, onNavigate }: HeaderProps) {
                   </p>
                 </>
               )}
+              {!user && (
+                <p className="quiet-label">
+                  ログインすることで、
+                  <a
+                    style={{ textDecoration: "underline" }}
+                    href="/terms.html"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                  >
+                    利用規約
+                  </a>
+                  と
+                  <a
+                    style={{ textDecoration: "underline" }}
+                    href="/privacy.html"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                  >
+                    プライバシーポリシー
+                  </a>
+                  に同意したものとみなします。
+                </p>
+              )}
               {error && (
                 <p role="alert" className="form-error">
                   {error}
