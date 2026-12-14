@@ -688,8 +688,16 @@ figure {
   line-height: 1.9;
   margin: 16px 0 26px;
 }
-.about-page {
-  max-width: 840px;
+.about-page,
+.company-page {
+  width: min(840px, calc(100% - 80px));
+}
+.about-copy {
+  max-width: 720px;
+}
+.about-copy p {
+  display: flow-root;
+  width: fit-content;
 }
 .about-copy section {
   padding: 30px 0;
@@ -714,7 +722,6 @@ figure {
   margin-top: 30px;
 }
 .company-page {
-  max-width: 840px;
   padding-bottom: 64px;
 }
 .company-table {
@@ -812,6 +819,10 @@ figure {
   .page-width {
     width: calc(100% - 48px);
   }
+  .about-page,
+  .company-page {
+    width: min(840px, calc(100% - 48px));
+  }
   .home-hero {
     gap: 32px;
   }
@@ -838,6 +849,10 @@ figure {
 @media (max-width: 760px) {
   .page-width {
     width: calc(100% - 36px);
+  }
+  .about-page,
+  .company-page {
+    width: min(840px, calc(100% - 36px));
   }
   .header-inner {
     height: 72px;
