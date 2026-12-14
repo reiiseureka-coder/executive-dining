@@ -66,7 +66,7 @@ function Site() {
       profile: "プロフィール",
       compare: "候補を比べる",
     };
-    document.title = `${labels[route.page]} | Executive Dining`;
+    document.title = route.page === "home" ? "Executive Dining" : `${labels[route.page]} | Executive Dining`;
   }, [route.page]);
   return (
     <>
