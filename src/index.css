@@ -713,6 +713,32 @@ figure {
 .about-copy > button {
   margin-top: 30px;
 }
+.company-page {
+  max-width: 840px;
+  padding-bottom: 64px;
+}
+.company-table {
+  width: 100%;
+  border-collapse: collapse;
+  table-layout: fixed;
+  background: #f8f7f3;
+  font-size: 13px;
+  line-height: 1.8;
+}
+.company-table th,
+.company-table td {
+  padding: 14px clamp(10px, 3vw, 20px);
+  border: 1px solid #d8dece;
+  text-align: left;
+  vertical-align: top;
+  overflow-wrap: anywhere;
+}
+.company-table th {
+  width: 30%;
+  background: #f1f4ee;
+  color: #354b2e;
+  font-weight: 600;
+}
 .site-dialog {
   padding: 0;
   width: min(440px, calc(100% - 32px));

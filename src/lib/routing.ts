@@ -30,7 +30,7 @@ export function parseRoute(hash: string): {
     };
   const page = path.slice(1);
   return {
-    page: ["search", "about", "admin", "compare", "profile"].includes(page) ? (page as Page) : "home",
+    page: ["search", "about", "company", "admin", "compare", "profile"].includes(page) ? (page as Page) : "home",
     params,
   };
 }

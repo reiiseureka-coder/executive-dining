@@ -11,6 +11,7 @@ import { useAdminAccess } from "./hooks/useAdminAccess";
 import Admin from "./pages/Admin";
 import Profile from "./pages/Profile";
 import About from "./pages/About";
+import Company from "./pages/Company";
 import Compare from "./pages/Compare";
 export type { SearchParams } from "./lib/search";
 function subscribe(callback: () => void) {
@@ -62,6 +63,7 @@ function Site() {
       search: "お店を探す",
       detail: "店舗情報",
       about: "このサービスについて",
+      company: "会社概要",
       admin: "店舗管理",
       profile: "プロフィール",
       compare: "候補を比べる",
@@ -109,6 +111,7 @@ function Site() {
         ))}
         {route.page === "profile" && <Profile />}
         {route.page === "about" && <About onNavigate={handleNavigate} />}
+        {route.page === "company" && <Company />}
         {route.page === "compare" && (
           <Compare
             params={route.params}
@@ -128,6 +131,7 @@ function Site() {
         <div className="page-width footer-inner">
           <span className="wordmark">EXECUTIVE DINING</span>
           <a href="#/about">このサービスについて</a>
+          <a href="#/company">会社概要</a>
           <a href="/privacy.html">プライバシーポリシー</a>
           <a href="/terms.html">利用規約</a>
           {adminAccess === "allowed" && <a href="#/admin">店舗管理</a>}

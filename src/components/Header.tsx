@@ -12,6 +12,7 @@ interface HeaderProps {
 const items: { label: string; page: Page }[] = [
   { label: "お店を探す", page: "search" },
   { label: "このサービスについて", page: "about" },
+  { label: "会社概要", page: "company" },
 ];
 export default function Header({ currentPage, onNavigate }: HeaderProps) {
   const [modal, setModal] = useState<"menu" | "login" | null>(null);
