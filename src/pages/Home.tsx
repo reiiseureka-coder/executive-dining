@@ -209,40 +209,6 @@ export default function Home({ onNavigate }: HomeProps) {
           </button>
         </div>
       </section>
-      <section className="planning-section">
-        <div className="page-width planning-inner">
-          <div>
-            <h2>予約前に確認すること</h2>
-            <button className="text-link" onClick={() => onNavigate("about")}>
-              このサービスについて
-              <ArrowRight size={16} />
-            </button>
-          </div>
-          <ol>
-            {[
-              {
-                title: "話す内容に合った席か",
-                text: "予約時に個室の仕切りや音の通り方をお店に確認します。",
-              },
-              {
-                title: "飲み物や各種料金を含めた総額",
-                text: "コースの料金に加え、飲み物代・サービス料・個室料も事前に確認します。",
-              },
-              {
-                title: "集合と帰りの交通手段",
-                text: "無理なく行き帰りできるよう、駅からの道順・集合時間・帰りの交通手段を確認します。",
-              },
-            ].map((item) => (
-              <li key={item.title}>
-                <div>
-                  <h3>{item.title}</h3>
-                  <p>{item.text}</p>
-                </div>
-              </li>
-            ))}
-          </ol>
-        </div>
-      </section>
     </>
   );
 }

@@ -127,7 +127,7 @@ function Site() {
       <footer className="site-footer">
         <div className="page-width footer-inner">
           <span className="wordmark">EXECUTIVE DINING</span>
-          <a href="#/about">掲載情報について</a>
+          <a href="#/about">このサービスについて</a>
           <a href="/privacy.html">プライバシーポリシー</a>
           <a href="/terms.html">利用規約</a>
           {adminAccess === "allowed" && <a href="#/admin">店舗管理</a>}

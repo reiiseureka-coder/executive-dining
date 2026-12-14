@@ -301,8 +301,7 @@ figure {
   gap: 20px;
   margin-bottom: 28px;
 }
-.section-heading h2,
-.planning-inner h2 {
+.section-heading h2 {
   font: 500 26px/1.7 "Noto Sans JP", sans-serif;
   margin-top: 8px;
 }
@@ -500,46 +499,6 @@ figure {
 }
 .selection-section {
   padding-bottom: 60px;
-}
-.planning-section {
-  background: #eaece3;
-  padding-block: 52px;
-}
-.planning-inner {
-  display: grid;
-  grid-template-columns: 0.8fr 1.2fr;
-  gap: 60px;
-}
-.planning-inner h2 {
-  margin-bottom: 22px;
-}
-.planning-inner ol {
-  list-style: none;
-  padding: 0;
-  margin: 0;
-}
-.planning-inner li {
-  display: flex;
-  gap: 24px;
-  padding: 20px 0;
-  border-bottom: 1px solid #d2d9c8;
-}
-.planning-inner li:first-child {
-  padding-top: 0;
-}
-.planning-inner li:last-child {
-  border-bottom: 0;
-  padding-bottom: 0;
-}
-.planning-inner h3 {
-  font-size: 14px;
-  font-weight: 500;
-  margin-bottom: 8px;
-}
-.planning-inner li p {
-  font-size: 11px;
-  color: #727e66;
-  line-height: 1.9;
 }
 .site-footer {
   border-top: 1px solid #d8dece;
@@ -908,8 +867,7 @@ figure {
     align-items: flex-start;
     gap: 12px;
   }
-  .section-heading h2,
-  .planning-inner h2 {
+  .section-heading h2 {
     font-size: 23px;
   }
   .section-heading .text-link {
@@ -960,13 +918,6 @@ figure {
   }
   .quiet-label {
     font-size: 10px;
-  }
-  .planning-inner {
-    grid-template-columns: 1fr;
-    gap: 30px;
-  }
-  .planning-section {
-    padding-block: 36px;
   }
   .footer-inner {
     gap: 14px;
