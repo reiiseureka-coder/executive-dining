@@ -94,6 +94,8 @@ figure {
 }
 .site-header {
   background: #f8f7f3f5;
+  -webkit-backdrop-filter: blur(12px) saturate(160%);
+  backdrop-filter: blur(12px) saturate(160%);
   border-bottom: 1px solid #dfdfd5;
   position: sticky;
   top: 0;
@@ -268,7 +270,7 @@ figure {
   margin-top: 16px;
 }
 .quick-links > span {
-  color: #858a7c;
+  color: #646f5a;
 }
 .quick-links button {
   border: 0;
@@ -307,7 +309,7 @@ figure {
 }
 .section-heading p {
   font-size: 12px;
-  color: #747c6b;
+  color: #646f5a;
   margin-top: 8px;
   line-height: 1.9;
 }
@@ -354,7 +356,7 @@ figure {
 .area-list small {
   display: block;
   font-size: 10px;
-  color: #7c8473;
+  color: #646f5a;
   margin-top: 7px;
 }
 .area-list svg {
@@ -363,7 +365,7 @@ figure {
   color: #6a795e;
 }
 .quiet-label {
-  color: #76816b;
+  color: #646f5a;
   font-size: 11px;
   line-height: 1.9;
 }
@@ -394,7 +396,7 @@ figure {
   width: 100%;
   height: 100%;
   object-fit: cover;
-  transition: transform 0.3s ease;
+  transition: transform 0.3s ease, opacity 100ms ease-out;
 }
 .image-link:hover img {
   transform: scale(1.025);
@@ -431,7 +433,7 @@ figure {
 }
 .restaurant-kicker {
   font-size: 10px;
-  color: #69785d;
+  color: #646f5a;
   margin-bottom: 10px;
 }
 .restaurant-kicker span {
@@ -462,7 +464,7 @@ figure {
   gap: 6px;
   margin-top: 9px;
   font-size: 11px;
-  color: #748167;
+  color: #646f5a;
 }
 .restaurant-facts {
   display: flex;
@@ -473,7 +475,7 @@ figure {
 }
 .sample-caption {
   font-size: 10px;
-  color: #7f8875;
+  color: #646f5a;
   margin-top: 10px;
 }
 .section-action {
@@ -510,7 +512,7 @@ figure {
   flex-wrap: wrap;
   gap: 20px;
   font-size: 10px;
-  color: #7b8870;
+  color: #646f5a;
 }
 .footer-inner .wordmark {
   color: #4e6042;
@@ -530,7 +532,7 @@ figure {
 }
 .page-heading > p:last-child {
   font-size: 12px;
-  color: #758269;
+  color: #646f5a;
   margin-top: 8px;
 }
 .search-page,
@@ -639,7 +641,7 @@ figure {
 .filter-explainer {
   font-size: 10px;
   line-height: 1.9;
-  color: #7c8971;
+  color: #646f5a;
   margin-top: 12px;
 }
 .results-heading {
@@ -656,11 +658,11 @@ figure {
 }
 .results-heading p > span {
   font-size: 10px;
-  color: #7e8a72;
+  color: #646f5a;
 }
 .results-heading label {
   font-size: 11px;
-  color: #76896a;
+  color: #646f5a;
 }
 .results-heading select {
   background: none;
@@ -684,7 +686,7 @@ figure {
 }
 .empty-state p {
   font-size: 12px;
-  color: #788b6a;
+  color: #646f5a;
   line-height: 1.9;
   margin: 16px 0 26px;
 }
@@ -1041,6 +1043,42 @@ figure {
     font-size: 10px;
   }
 }
+:is(
+  .preset-card, .area-list button, .area-chips button, .topic-chips button,
+  .compare-picker button, .active-filters button, .saved-filter, .filter-button,
+  .save-button, .desktop-nav button, .header-saved, .desktop-login, .mobile-menu,
+  .outline-button, .primary-button, .hero-search button, .quick-links button,
+  .footer-inner a, .footer-inner button,
+  .brand, .detail-tabs button, .text-link, .detail-action-bar button, .detail-action-bar a
+) {
+  transition: transform 100ms ease-out, background-color 100ms ease-out, opacity 100ms ease-out;
+}
+.restaurant-title {
+  transition: opacity 100ms ease-out;
+}
+.image-link:active img,
+.restaurant-title:active {
+  opacity: 0.88;
+}
+:is(
+  .preset-card, .area-list button, .area-chips button, .topic-chips button,
+  .compare-picker button, .active-filters button, .saved-filter, .filter-button,
+  .save-button, .desktop-nav button, .header-saved, .desktop-login, .mobile-menu,
+  .outline-button, .primary-button, .hero-search button, .quick-links button,
+  .footer-inner a, .footer-inner button,
+  .brand, .detail-tabs button, .text-link, .detail-action-bar button, .detail-action-bar a
+):active:not(:disabled, .action-disabled) {
+  transform: scale(0.98);
+  opacity: 0.85;
+}
+:is(
+  .preset-card, .area-list button, .area-chips button, .topic-chips button,
+  .compare-picker button, .active-filters button, .saved-filter, .filter-button,
+  .save-button
+):active:not(:disabled, .active, .is-saved) {
+  background-color: #e3e8dd;
+}
+
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,
@@ -1048,6 +1086,17 @@ figure {
     animation-duration: 0.01ms !important;
     transition-duration: 0.01ms !important;
     scroll-behavior: auto !important;
+  }
+  .image-link:active img,
+  :is(
+    .preset-card, .area-list button, .area-chips button, .topic-chips button,
+    .compare-picker button, .active-filters button, .saved-filter, .filter-button,
+    .save-button, .desktop-nav button, .header-saved, .desktop-login, .mobile-menu,
+    .outline-button, .primary-button, .hero-search button, .quick-links button,
+    .footer-inner a, .footer-inner button,
+    .brand, .detail-tabs button, .text-link, .detail-action-bar button, .detail-action-bar a
+  ):active:not(:disabled, .action-disabled) {
+    transform: none;
   }
 }
 .detail-page {
@@ -1111,7 +1160,7 @@ figure {
 .detail-summary small {
   display: block;
   font-size: 10px;
-  color: #79876b;
+  color: #646f5a;
   margin-bottom: 8px;
 }
 .detail-tabs {
@@ -1164,7 +1213,7 @@ figure {
 .details-list dt {
   width: 65px;
   flex-shrink: 0;
-  color: #7b8b6d;
+  color: #646f5a;
 }
 .details-list dd {
   margin: 0;
@@ -1180,7 +1229,7 @@ figure {
 .detail-aside > p {
   font-size: 11px;
   line-height: 1.9;
-  color: #728265;
+  color: #646f5a;
 }
 .detail-aside ul {
   list-style: none;
@@ -1211,7 +1260,7 @@ figure {
   padding-top: 25px;
   font-size: 11px;
   line-height: 1.9;
-  color: #748869;
+  color: #646f5a;
 }
 .ai-preparation h3 {
   font-size: 13px;
@@ -1255,7 +1304,7 @@ figure {
 }
 .review-example > div:first-child span {
   font-size: 10px;
-  color: #86977a;
+  color: #646f5a;
 }
 .review-example p {
   font-size: 13px;
@@ -1265,7 +1314,7 @@ figure {
 }
 .review-example small {
   font-size: 10px;
-  color: #7b9070;
+  color: #646f5a;
 }
 .review-room {
   background: #eef2e9;
@@ -1385,11 +1434,11 @@ figure {
   color: #354b2e;
 }
 .preset-card span { font-size: 12px; line-height: 1.7; color: #5d6156; }
-.preset-card small { font-size: 11px; color: #727e67; }
+.preset-card small { font-size: 11px; color: #646f5a; }
 .area-count {
   font-style: normal;
   font-size: 12px;
-  color: #727e67;
+  color: #646f5a;
   margin-left: 10px;
 }
 .area-chips {
@@ -1410,7 +1459,7 @@ figure {
   align-items: baseline;
 }
 .area-chips button:hover { background: #f1f4ee; }
-.area-chips small { font-size: 11px; color: #727e67; }
+.area-chips small { font-size: 11px; color: #646f5a; }
 
 /* 密度の高い一覧カード */
 .restaurant-grid {
@@ -1505,7 +1554,7 @@ figure {
 .sort-note {
   font-size: 11.5px;
   line-height: 1.8;
-  color: #727e67;
+  color: #646f5a;
   margin: 4px 0 18px;
 }
 .empty-suggestions {
@@ -1524,7 +1573,7 @@ figure {
 .freshness, .freshness-section p {
   font-size: 12px;
   line-height: 1.85;
-  color: #727e67;
+  color: #646f5a;
   margin-top: 12px;
 }
 .map-link {
@@ -1584,7 +1633,7 @@ figure {
   font-size: 13.5px;
   line-height: 1.8;
 }
-.decision-summary dt { color: #727e67; font-size: 12px; padding-top: 2px; }
+.decision-summary dt { color: #646f5a; font-size: 12px; padding-top: 2px; }
 .decision-summary dd { margin: 0; color: #343c33; }
 .topic-chips {
   display: flex;
@@ -1603,7 +1652,7 @@ figure {
 .topic-chips button.active { background: #354b2e; color: #fff; }
 .review-context {
   font-size: 12px;
-  color: #727e67;
+  color: #646f5a;
   margin: 6px 0 2px;
 }
 .detail-action-bar { display: none; }
@@ -1686,6 +1735,8 @@ figure {
     bottom: 0;
     z-index: 60;
     background: #fffffff5;
+    -webkit-backdrop-filter: blur(12px) saturate(160%);
+    backdrop-filter: blur(12px) saturate(160%);
     border-top: 1px solid #d7dacd;
     padding: 8px 6px calc(8px + env(safe-area-inset-bottom));
   }
@@ -1759,7 +1810,7 @@ select {
 .review-prompt {
   display: block;
   margin-top: 6px;
-  color: #727e67;
+  color: #646f5a;
 }
 
 .founding-member,
@@ -1771,4 +1822,14 @@ select {
   background: #f1f4ee;
   font-size: 11px;
   white-space: nowrap;
+}
+
+@media (prefers-reduced-transparency: reduce) {
+  .site-header,
+  .detail-action-bar {
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+  .site-header { background: #f8f7f3; }
+  .detail-action-bar { background: #fff; }
 }
