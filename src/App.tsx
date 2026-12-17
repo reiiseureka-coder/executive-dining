@@ -39,13 +39,6 @@ function Site() {
     restaurantId?: string,
     params?: SearchParams,
   ) => {
-    if (page === "detail") {
-      try {
-        sessionStorage.setItem("ed-scroll:" + window.location.hash, String(window.scrollY));
-      } catch {
-        // Navigation still works when storage is disabled.
-      }
-    }
     const search =
       params ??
       (route.page === "search" || route.page === "detail" ? route.params : {});
@@ -105,7 +98,6 @@ function Site() {
         )}
         {route.page === "detail" && (
           <Detail
-            params={route.params}
             key={route.restaurantId}
             restaurantId={route.restaurantId ?? ""}
             onNavigate={handleNavigate}

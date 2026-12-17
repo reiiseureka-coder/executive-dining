@@ -1,6 +1,3 @@
-import FilterFields from "../components/FilterFields";
-import { filterOptions, optionLabel, changeFilter } from "../lib/filters";
-import { useScrollRestore } from "../hooks/useScrollRestore";
 import { useState } from "react";
 import {
   Search as SearchIcon,
@@ -9,7 +6,7 @@ import {
   Bookmark,
 } from "lucide-react";
 import type { Page } from "../types";
-import { countWithout, filterWithUnknown, type SearchParams } from "../lib/search";
+import { countWith, countWithout, filterRestaurants, type SearchParams } from "../lib/search";
 import { findPreset } from "../lib/presets";
 import { useRestaurants } from "../hooks/useRestaurants";
 import { useSavedRestaurants } from "../hooks/useSavedRestaurants";
@@ -20,21 +17,81 @@ interface SearchProps {
   onChange: (params: SearchParams) => void;
   onNavigate: (page: Page, id?: string, params?: SearchParams) => void;
 }
-export default function Search({ params: raw, onChange, onNavigate }: SearchProps) {
+export default function Search({ params, onChange, onNavigate }: SearchProps) {
   const [expanded, setExpanded] = useState(true);
   const { savedIds, storageWarning } = useSavedRestaurants();
   const listing = useRestaurants();
   const restaurants = listing?.restaurants ?? [];
   const isSample = listing?.source === "sample";
-  useScrollRestore(Boolean(listing));
-  const params = raw.budget && !raw.meal ? { ...raw, meal: "dinner" } : raw;
-  const { confirmed: results, unknown } = filterWithUnknown(restaurants, params, savedIds);
-  const { selects, toggles } = filterOptions(restaurants, params.region);
+  const options = (key: "region" | "genre" | "privateRoomType") => [
+    ...new Set(restaurants.map((restaurant) => restaurant[key])),
+  ];
+  const results = filterRestaurants(restaurants, params, savedIds);
   const update = (key: keyof SearchParams, value: string) =>
-    onChange(changeFilter(raw, key, value));
-  const active = Object.entries(raw).filter(
-    ([key, value]) => value && !["sort", "compare", "first", "from"].includes(key),
+    onChange({
+      ...params,
+      [key]: value,
+      ...(key === "region" ? { area: "" } : {}),
+    });
+  const active = Object.entries(params).filter(
+    ([key, value]) => value && key !== "sort",
   );
+  const areas = [
+    ...new Set(
+      restaurants
+        .filter(
+          (restaurant) => !params.region || restaurant.region === params.region,
+        )
+        .map((restaurant) => restaurant.area),
+    ),
+  ];
+  const selects: {
+    key: keyof SearchParams;
+    label: string;
+    values: { value: string; label: string }[];
+  }[] = [
+    {
+      key: "region",
+      label: "地方",
+      values: options("region").map((value) => ({ value, label: value })),
+    },
+    {
+      key: "area",
+      label: "エリア",
+      values: areas.map((value) => ({ value, label: value })),
+    },
+    {
+      key: "genre",
+      label: "料理",
+      values: options("genre").map((value) => ({ value, label: value })),
+    },
+    {
+      key: "privateRoom",
+      label: "個室",
+      values: options("privateRoomType").map((value) => ({
+        value,
+        label: value,
+      })),
+    },
+    {
+      key: "meal",
+      label: "時間帯",
+      values: [
+        { value: "lunch", label: "ランチ" },
+        { value: "dinner", label: "ディナー" },
+      ],
+    },
+    {
+      key: "budget",
+      label: "1人あたりの予算目安",
+      values: [
+        { value: "15000", label: "15,000円以内" },
+        { value: "20000", label: "20,000円以内" },
+        { value: "30000", label: "30,000円以内" },
+        { value: "40000", label: "40,000円以内" },
+      ],
+    },
+  ];
   return (
     <div className="page-width search-page">
       <div className="page-heading">
@@ -66,7 +123,27 @@ export default function Search({ params: raw, onChange, onNavigate }: SearchProp
           </button>
         </div>
         {expanded && (
-          <FilterFields restaurants={restaurants} params={params} savedIds={savedIds} onChange={onChange} />
+          <div className="filter-fields" id="search-filters">
+            {selects.map(({ key, label, values }) => (
+              <label key={key}>
+                {label}
+                <select
+                  value={params[key] ?? ""}
+                  onChange={(event) => update(key, event.target.value)}
+                >
+                  <option value="">指定なし</option>
+                  {values.map(({ value, label: optionLabel }) => {
+                    const count = countWith(restaurants, params, key, value, savedIds);
+                    return (
+                      <option value={value} key={value} disabled={count === 0}>
+                        {optionLabel}（{count}店）
+                      </option>
+                    );
+                  })}
+                </select>
+              </label>
+            ))}
+          </div>
         )}
         {expanded && (
           <button
@@ -114,7 +191,10 @@ export default function Search({ params: raw, onChange, onNavigate }: SearchProp
                   ? `キーワード：${value}`
                   : key === "saved"
                     ? "保存した候補"
-                    : optionLabel(key, value);
+                    : (selects
+                        .find((select) => select.key === key)
+                        ?.values.find((option) => option.value === value)
+                        ?.label ?? value);
               return (
                 <button
                   key={key}
@@ -130,7 +210,7 @@ export default function Search({ params: raw, onChange, onNavigate }: SearchProp
         )}
       </section>
       <p className="filter-explainer">
-        予算は昼・夜ごとの最低額と必須の追加料金で判定します。平均単価では判定せず、料金が未確認の店は要確認として分けます。空席検索ではありません。
+        予算・時間帯の絞り込みは{isSample ? "サンプルの" : "掲載情報の"}目安金額・営業時間に基づきます。空席検索ではありません。候補はこのブラウザ内に保存されます。
       </p>
       {storageWarning && (
         <p role="status" className="sample-notice">
@@ -141,8 +221,8 @@ export default function Search({ params: raw, onChange, onNavigate }: SearchProp
         <p role="status" aria-live="polite">
           {listing ? (
             <>
-              条件に合う店 <strong>{results.length}</strong>店
-              {unknown.length > 0 && <span> ／ 要確認 {unknown.length}店</span>}
+              <strong>{results.length}</strong> 店{" "}
+              <span> / {isSample ? "掲載サンプル" : "掲載店舗"} {restaurants.length} 店</span>
             </>
           ) : "店舗を読み込み中…"}
         </p>
@@ -154,10 +234,8 @@ export default function Search({ params: raw, onChange, onNavigate }: SearchProp
           >
             <option value="">掲載順</option>
             <option value="recommended">おすすめ順</option>
-            {restaurants.some(r => r.memberReviewCount) && <>
             <option value="rating">メンバー評価が高い順</option>
             <option value="reviews">口コミが多い順</option>
-            </>}
             <option value="price_asc">予算目安が低い順</option>
             <option value="price_desc">予算目安が高い順</option>
             <option value="name">店名順</option>
@@ -172,10 +250,9 @@ export default function Search({ params: raw, onChange, onNavigate }: SearchProp
           {results.map((restaurant) => (
             <RestaurantCard
               key={restaurant.id}
-              params={params}
               restaurant={restaurant}
               isSample={isSample}
-              onClick={(id) => onNavigate("detail", id, raw)}
+              onClick={(id) => onNavigate("detail", id, params)}
             />
           ))}
         </div>
@@ -191,7 +268,7 @@ export default function Search({ params: raw, onChange, onNavigate }: SearchProp
           </h2>
           <p>
             {params.saved === "1" && savedIds.length === 0
-              ? "店名の横にある保存ボタンで、候補に追加できます。"
+              ? "お店の写真の右上にある保存ボタンで、候補に追加できます。"
               : restaurants.length > 0 && "キーワードや条件を少し広げてみてください。"}
           </p>
           {restaurants.length > 0 && active.length > 0 && (
@@ -211,14 +288,14 @@ export default function Search({ params: raw, onChange, onNavigate }: SearchProp
                       ? "キーワード"
                       : key === "saved"
                         ? "保存した候補"
-                        : ([...selects, ...toggles].find((select) => select.key === key)?.label ?? key);
+                        : (selects.find((select) => select.key === key)?.label ?? key);
                 return (
                   <button
                     key={key}
                     className="outline-button"
                     onClick={() => update(key as keyof SearchParams, "")}
                   >
-                    {label}を外すと {count}店
+                    {label}を外すと {count} 店
                   </button>
                 );
               })}
@@ -229,18 +306,6 @@ export default function Search({ params: raw, onChange, onNavigate }: SearchProp
           </button>
         </div>
       ))}
-      {unknown.length > 0 && (
-        <section className="unknown-results">
-          <h2>要確認の店（{unknown.length}店）</h2>
-          <div className="restaurant-grid">
-            {unknown.map(({restaurant, reasons}) => (
-              <RestaurantCard key={restaurant.id} restaurant={restaurant} params={params}
-                reasons={reasons} isSample={isSample}
-                onClick={id => onNavigate("detail", id, raw)} />
-            ))}
-          </div>
-        </section>
-      )}
     </div>
   );
 }
