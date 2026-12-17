@@ -89,6 +89,8 @@ export function toRestaurant(row: RestaurantRow): Restaurant {
     mealPricing: isRecord(row.meal_pricing) ? {
       lunch: mealPrice(row.meal_pricing.lunch),
       dinner: mealPrice(row.meal_pricing.dinner),
+      source: typeof row.meal_pricing.source === "string" ? row.meal_pricing.source : undefined,
+      checkedOn: typeof row.meal_pricing.checkedOn === "string" ? row.meal_pricing.checkedOn : undefined,
     } : null,
     privateRooms: Array.isArray(row.private_rooms) && row.private_rooms.every(isRoom)
       ? row.private_rooms : null,
@@ -217,13 +219,14 @@ async function attachEditorialData(
     // 初期情報なしで表示を続ける
   }
   try {
-    const { data } = await client
+    const { data, error } = await client
       .from("published_reviews")
       .select("restaurant_id,rating")
       .limit(1000)
       .overrideTypes<{ restaurant_id: string; rating: number }[], { merge: false }>();
+    if (error || !data) return restaurants;
     const totals = new Map<string, { count: number; sum: number }>();
-    for (const row of data ?? []) {
+    for (const row of data) {
       const entry = totals.get(row.restaurant_id) ?? { count: 0, sum: 0 };
       entry.count += 1;
       entry.sum += row.rating;

@@ -1,7 +1,7 @@
 import { Bookmark, MapPin, Star } from "lucide-react";
 import type { Restaurant } from "../types";
 import { useSavedRestaurants } from "../hooks/useSavedRestaurants";
-import { operatorOneLiner } from "../lib/display";
+import { operatorOneLiner, priceLabel, roomCapacityLabel } from "../lib/display";
 interface RestaurantCardProps {
   restaurant: Restaurant;
   onClick: (id: string) => void;
@@ -26,21 +26,18 @@ export default function RestaurantCard({
   const saved = savedIds.includes(restaurant.id);
   const oneLiner = operatorOneLiner(restaurant);
   const tags = restaurant.tags.filter((tag) => !genericTags.has(tag)).slice(0, 4);
-  const memberCount = restaurant.memberReviewCount ?? 0;
-  const budget = restaurant.priceRange
-    ? restaurant.priceRange
-    : restaurant.avgPricePerPerson === null || restaurant.avgPricePerPerson <= 0
-      ? "料金は要確認"
-      : `目安 ¥${restaurant.avgPricePerPerson.toLocaleString()} / 人`;
+  const memberCount = restaurant.memberReviewCount;
+  const budget = priceLabel(restaurant);
+  const capacity = roomCapacityLabel(restaurant);
   return (
-    <article className="restaurant-card dense-card">
-      <div className="dense-thumb">
-        <button
-          className="image-link"
-          onClick={() => onClick(restaurant.id)}
-          aria-label={`${restaurant.name}の詳細を見る`}
-        >
-          {restaurant.imageUrl ? (
+    <article className={`restaurant-card dense-card${restaurant.imageUrl ? "" : " no-thumb"}`}>
+      {restaurant.imageUrl && (
+        <div className="dense-thumb">
+          <button
+            className="image-link"
+            onClick={() => onClick(restaurant.id)}
+            aria-label={`${restaurant.name}の詳細を見る`}
+          >
             <img
               src={restaurant.imageUrl}
               alt={`${restaurant.genre}のイメージ写真（店舗の実写ではありません）`}
@@ -49,14 +46,10 @@ export default function RestaurantCard({
                 event.currentTarget.style.opacity = "0";
               }}
             />
-          ) : (
-            <span className="thumb-placeholder" aria-hidden="true">
-              {restaurant.genre.slice(0, 1)}
-            </span>
-          )}
-        </button>
-        {restaurant.imageUrl && <span className="image-caption">イメージ写真</span>}
-      </div>
+          </button>
+          <span className="image-caption">イメージ写真</span>
+        </div>
+      )}
       <div className="dense-body">
         <p className="restaurant-kicker">
           {restaurant.genre} <span> / </span> {restaurant.area}
@@ -77,17 +70,13 @@ export default function RestaurantCard({
             <Bookmark size={17} fill={saved ? "currentColor" : "none"} />
           </button>
         </div>
-        <p className="dense-rating">
-          {memberCount > 0 && restaurant.memberRating != null ? (
-            <>
-              <Star size={13} fill="currentColor" aria-hidden="true" />
-              <strong>{restaurant.memberRating.toFixed(1)}</strong>
-              <span>メンバー口コミ {memberCount} 件</span>
-            </>
-          ) : (
-            <span>メンバー口コミ 0 件</span>
-          )}
-        </p>
+        {memberCount != null && memberCount > 0 && restaurant.memberRating != null && (
+          <p className="dense-rating">
+            <Star size={13} fill="currentColor" aria-hidden="true" />
+            <strong>{restaurant.memberRating.toFixed(1)}</strong>
+            <span>メンバー口コミ {memberCount} 件</span>
+          </p>
+        )}
         <p className="restaurant-station">
           <MapPin size={13} />
           {restaurant.nearestStation}
@@ -97,8 +86,7 @@ export default function RestaurantCard({
         <div className="dense-facts">
           <span className="fact-room">
             {restaurant.privateRoomType}
-            {restaurant.privateRoomCapacity &&
-              `（${restaurant.privateRoomCapacity}）`}
+            {capacity && `（${capacity}）`}
           </span>
           <span className="fact-budget">{budget}</span>
           {notice && <span className="fact-notice">{notice}</span>}

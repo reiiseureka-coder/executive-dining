@@ -77,8 +77,9 @@ function toReview(row: ReviewRow): MemberReview {
 export async function getMemberReviews(
   restaurantId: string,
   client = supabase,
-): Promise<MemberReview[]> {
-  if (!client) return [];
+): Promise<MemberReview[] | null> {
+  // 取得失敗は null、本当に0件は []。表示側で区別する。
+  if (!client) return null;
   const load = async (columns: string) => {
     const { data, error } = await client
       .from("published_reviews")
@@ -93,11 +94,10 @@ export async function getMemberReviews(
     return (
       (await load(`${baseColumns},occasion,party_size,author_is_founding_member`)) ??
       (await load(`${baseColumns},occasion,party_size`)) ??
-      (await load(baseColumns)) ??
-      []
+      (await load(baseColumns))
     );
   } catch {
-    return [];
+    return null;
   }
 }
 

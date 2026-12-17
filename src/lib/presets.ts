@@ -4,7 +4,8 @@ import { capacityRanges } from "./capacity.ts";
 // 目的プリセット（P1）
 // 掲載50店規模では条件を細かく組み合わせるほど0件になりやすいため、
 // 会食の目的ごとに「条件の組み合わせ」を運営側で用意し、1タップで適用する。
-// 条件は実データで充足率の高い項目（個室区分・タグ・予算目安）だけを使う。
+// 条件は実データで充足率の高い項目（個室区分・タグ・個室の人数）だけを使う。
+// 料金は平均単価では判定しない。
 export interface PurposePreset {
   key: string;
   label: string;
@@ -61,12 +62,13 @@ export const purposePresets: PurposePreset[] = [
   {
     key: "team",
     label: "社内の懇親",
-    description: "予算目安が抑えめで、人数の融通が利く店",
-    conditions: ["予算目安15,000円以内"],
+    description: "大人数でも使える個室のある店",
+    conditions: ["個室あり", "14名以上で使える個室"],
+    // 料金は平均単価で判定しない（通常の予算検索と基準をそろえる）。
+    // 人数の融通が利くことを条件そのものにする。
     matches: (restaurant) =>
-      restaurant.avgPricePerPerson !== null &&
-      restaurant.avgPricePerPerson > 0 &&
-      restaurant.avgPricePerPerson <= 15000,
+      restaurant.privateRoomType !== "なし" &&
+      capacityRanges(restaurant).some(({ max }) => max >= 14),
   },
 ];
 

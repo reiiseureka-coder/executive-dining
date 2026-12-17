@@ -5,7 +5,7 @@ import type { SearchParams } from "../lib/search";
 import { useRestaurants } from "../hooks/useRestaurants";
 import { useSavedRestaurants } from "../hooks/useSavedRestaurants";
 import { useSavedMemos } from "../hooks/useSavedMemos";
-import { operatorOneLiner } from "../lib/display";
+import { operatorOneLiner, priceLabel, roomCapacityLabel } from "../lib/display";
 import { useScrollRestore } from "../hooks/useScrollRestore";
 
 interface CompareProps {
@@ -44,30 +44,21 @@ export default function Compare({ params, onChange, onNavigate }: CompareProps) 
     { label: "料理", value: (r) => r.genre },
     {
       label: "個室",
-      value: (r) =>
-        `${r.privateRoomType}${r.privateRoomCapacity ? `（${r.privateRoomCapacity}）` : ""}`,
+      value: (r) => {
+        const capacity = roomCapacityLabel(r);
+        return `${r.privateRoomType}${capacity ? `（${capacity}）` : ""}`;
+      },
     },
     {
-      label: "予算目安（1人）",
-      value: (r) =>
-        r.priceRange ||
-        (r.avgPricePerPerson === null || r.avgPricePerPerson <= 0
-          ? "料金は要確認"
-          : `¥${r.avgPricePerPerson.toLocaleString()}`),
+      label: "料金（最低額＋必須料金）",
+      value: (r) => priceLabel(r),
     },
     {
       label: "メンバー評価",
       value: (r) =>
-        (r.memberReviewCount ?? 0) > 0 && r.memberRating != null
+        r.memberReviewCount != null && r.memberReviewCount > 0 && r.memberRating != null
           ? `${r.memberRating.toFixed(1)}（口コミ ${r.memberReviewCount} 件）`
-          : "口コミ 0 件",
-    },
-    {
-      label: "静かさ（運営の目安）",
-      value: (r) =>
-        r.businessSpecs.quietness === null
-          ? "未確認"
-          : `${r.businessSpecs.quietness} / 5`,
+          : "—",
     },
     {
       label: "会計",

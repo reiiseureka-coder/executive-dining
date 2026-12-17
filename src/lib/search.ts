@@ -1,4 +1,4 @@
-import { capacityRanges } from "./capacity.ts";
+import { capacityRanges, parseCapacityRanges } from "./capacity.ts";
 export { parseCapacityRanges } from "./capacity.ts";
 import type { Restaurant } from "../types/index.ts";
 import { findPreset } from "./presets.ts";
@@ -51,25 +51,46 @@ export function extractParty(query: string) {
 export function judgeCapacity(restaurant: Restaurant, party: number): {
   verdict: "ok" | "no" | "unknown";
   ranges: ReturnType<typeof capacityRanges>;
+  structured: boolean;
 } {
   const ranges = capacityRanges(restaurant);
-  if (ranges.some(({ min, max }) => min <= party && party <= max))
-    return { verdict: "ok", ranges };
-  const outside = ranges.length > 0 &&
-    (ranges.every(({ min }) => party < min) || ranges.every(({ max }) => party > max));
-  return { verdict: outside ? "no" : "unknown", ranges };
+  // 個室ごとの定員が登録されている店だけ、空白人数を判定できる。
+  // 集約された人数幅（例「2〜30名」）だけの店は、範囲内でも
+  // その人数で使える個室があるとは断定せず「要確認」にする。
+  const structured = Boolean(restaurant.privateRooms?.length);
+  if (structured && ranges.some(({ min, max }) => min <= party && party <= max))
+    return { verdict: "ok", ranges, structured };
+  // 構造化データが一部の個室タイプだけの店もあるため、除外は
+  // 集約表記の外側に出た場合だけにする。空白人数は要確認。
+  const aggregate = parseCapacityRanges(restaurant.privateRoomCapacity);
+  const bounds = aggregate.length ? aggregate : ranges;
+  const outside = bounds.length > 0 &&
+    (bounds.every(({ min }) => party < min) || bounds.every(({ max }) => party > max));
+  return { verdict: outside ? "no" : "unknown", ranges, structured };
 }
 
-export function judgeBudget(restaurant: Restaurant, budget: number, meal?: string, party?: number) {
+export interface BudgetBasis {
+  meal: "lunch" | "dinner";
+  minPerPerson: number | null;
+  // 最低額＋必須追加料金の1人あたり合計。確定できない場合は null
+  totalPerPerson: number | null;
+  complete: boolean;
+  notes: string[];
+}
+
+// 料金の参照基準はここに一本化する。通常の予算検索・目的別検索・
+// 予算順の並び替え・一覧/詳細/比較の価格表示は、すべてこの基準を使う。
+// 平均単価と昼夜の区別がない価格帯は、判定にも並び替えにも使わない。
+export function budgetBasis(
+  restaurant: Restaurant, meal?: string, party?: number,
+): BudgetBasis {
   const period = meal === "lunch" ? "lunch" : "dinner";
   const label = period === "lunch" ? "昼" : "夜";
   const price = restaurant.mealPricing?.[period];
   const notes: string[] = [];
-  const result = (verdict: "within" | "over" | "unknown", totalPerPerson: number | null = null) =>
-    ({ verdict, totalPerPerson, meal: period, notes } as const);
   if (!price) {
     notes.push(`${label}の料金が要確認`);
-    return result("unknown");
+    return { meal: period, minPerPerson: null, totalPerPerson: null, complete: false, notes };
   }
   notes.push(price.drinksIncluded === null ? "飲み物代は含めていません（要確認）"
     : price.drinksIncluded ? "飲み物代込み" : "飲み物代別");
@@ -88,10 +109,25 @@ export function judgeBudget(restaurant: Restaurant, budget: number, meal?: strin
   }
   if (!price.minPerPerson || price.minPerPerson <= 0) {
     notes.push(`${label}の最低額が要確認`);
-    return result("unknown");
+    return { meal: period, minPerPerson: null, totalPerPerson: null, complete: false, notes };
   }
-  if (incomplete) return result(price.minPerPerson > budget ? "over" : "unknown");
-  return result(total <= budget ? "within" : "over", total);
+  return {
+    meal: period,
+    minPerPerson: price.minPerPerson,
+    totalPerPerson: incomplete ? null : total,
+    complete: !incomplete,
+    notes,
+  };
+}
+
+export function judgeBudget(restaurant: Restaurant, budget: number, meal?: string, party?: number) {
+  const basis = budgetBasis(restaurant, meal, party);
+  const result = (verdict: "within" | "over" | "unknown", totalPerPerson: number | null = null) =>
+    ({ verdict, totalPerPerson, meal: basis.meal, notes: basis.notes } as const);
+  if (basis.minPerPerson === null) return result("unknown");
+  if (!basis.complete || basis.totalPerPerson === null)
+    return result(basis.minPerPerson > budget ? "over" : "unknown");
+  return result(basis.totalPerPerson <= budget ? "within" : "over", basis.totalPerPerson);
 }
 
 const japanese = ["和食", "日本料理", "懐石", "会席", "割烹", "京懐石"];
@@ -167,9 +203,13 @@ export function filterWithUnknown(
     if (params.sort === "reviews")
       return (b.memberReviewCount ?? 0) - (a.memberReviewCount ?? 0);
     if (params.sort === "price_asc" || params.sort === "price_desc") {
-      const left = a.avgPricePerPerson ?? 0;
-      const right = b.avgPricePerPerson ?? 0;
-      if (left <= 0 || right <= 0) return Number(left <= 0) - Number(right <= 0);
+      // 並び替えも予算検索と同じ基準（昼夜の最低額＋必須追加料金）。
+      // 合計が確定しない店は、昇順・降順とも末尾に置く。
+      const party = params.party ? Number(params.party) : undefined;
+      const left = budgetBasis(a, params.meal, party).totalPerPerson;
+      const right = budgetBasis(b, params.meal, party).totalPerPerson;
+      if (left === null || right === null)
+        return Number(left === null) - Number(right === null);
       return params.sort === "price_asc" ? left - right : right - left;
     }
     if (params.sort === "name") return a.name.localeCompare(b.name, "ja");

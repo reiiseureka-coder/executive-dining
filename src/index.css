@@ -639,11 +639,13 @@ figure {
   color: #455b39;
 }
 .filter-explainer {
-  font-size: 10px;
+  font-size: 11px;
   line-height: 1.9;
   color: #646f5a;
   margin-top: 12px;
 }
+.filter-explainer summary { cursor: pointer; }
+.filter-explainer p { margin: 6px 0 0; }
 .results-heading {
   display: flex;
   justify-content: space-between;
@@ -1499,13 +1501,7 @@ figure {
 }
 .dense-thumb .image-link { height: 100%; }
 .dense-thumb img { width: 100%; height: 100%; object-fit: cover; }
-.thumb-placeholder {
-  display: grid;
-  place-items: center;
-  height: 100%;
-  color: #e3e8dd;
-  font: 500 44px Georgia, "Hiragino Mincho ProN", serif;
-}
+.dense-card.no-thumb { grid-template-columns: minmax(0, 1fr); }
 .dense-body { min-width: 0; }
 .dense-body .restaurant-kicker { margin-bottom: 4px; }
 .dense-title-row {
@@ -1623,7 +1619,6 @@ figure {
     padding: 16px 0;
   }
   .dense-thumb { height: 104px; }
-  .thumb-placeholder { font-size: 32px; }
   .dense-title-row .restaurant-title h3 { font-size: 17px; }
   .dense-oneliner { -webkit-line-clamp: 3; }
   .selection-section .restaurant-card:last-child { display: grid; }

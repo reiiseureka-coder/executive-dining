@@ -112,15 +112,21 @@ export async function loadAdminRestaurants(client = supabase, storage?: Storage)
     try {
       return await fetchPages(
         query(
-          `${columns},official_url,station_walk_minutes,invoice_available,suitable_scenes,unsuitable_scenes,operator_comment`,
+          `${columns},official_url,station_walk_minutes,invoice_available,suitable_scenes,unsuitable_scenes,operator_comment,meal_pricing,private_rooms`,
         ),
       );
     } catch {
       // 追加列（0007・0008）未適用の間も管理画面を使えるようにする
       try {
-        return await fetchPages(query(`${columns},official_url`));
+        return await fetchPages(
+          query(`${columns},official_url,meal_pricing,private_rooms`),
+        );
       } catch {
-        return fetchPages(query(columns));
+        try {
+          return await fetchPages(query(`${columns},official_url`));
+        } catch {
+          return fetchPages(query(columns));
+        }
       }
     }
   };
@@ -157,6 +163,7 @@ function isMissingExtendedColumn(error: unknown) {
   const columns = [
     'official_url', 'station_walk_minutes', 'invoice_available',
     'suitable_scenes', 'unsuitable_scenes', 'operator_comment',
+    'meal_pricing', 'private_rooms',
   ];
   return columns.some((column) => text.includes(column))
     && ['42703', 'PGRST204'].includes(detail.code ?? '');
@@ -202,6 +209,9 @@ async function saveRestaurantRow(
       ...(form.operatorComment?.trim()
         ? { operator_comment: form.operatorComment.trim() }
         : {}),
+      // 0010の追加列。入力がある場合だけ送り、未適用DBでは外して再保存する
+      ...(form.mealPricing ? { meal_pricing: form.mealPricing } : {}),
+      ...(form.privateRooms?.length ? { private_rooms: form.privateRooms } : {}),
     } : {};
     const runQuery = (valuesToSave: typeof values) => {
       let query = row
@@ -215,6 +225,7 @@ async function saveRestaurantRow(
       const extended = [
         'official_url', 'station_walk_minutes', 'invoice_available',
         'suitable_scenes', 'unsuitable_scenes', 'operator_comment',
+        'meal_pricing', 'private_rooms',
       ].filter((column) => column in valuesToSave);
       const selectedColumns = extended.length
         ? `${columns},${extended.join(',')}`
@@ -227,12 +238,13 @@ async function saveRestaurantRow(
       for (const column of [
         'official_url', 'station_walk_minutes', 'invoice_available',
         'suitable_scenes', 'unsuitable_scenes', 'operator_comment',
+        'meal_pricing', 'private_rooms',
       ]) {
         delete valuesWithoutExtended[column as keyof typeof valuesWithoutExtended];
       }
       ({ data, error } = await runQuery(valuesWithoutExtended));
       if (!error && data) {
-        warning = '店舗情報は保存しましたが、公式URL・駅徒歩・インボイス対応・向く/向かない場面・運営の一言は保存できませんでした。DBに追加列のマイグレーション（0007・0008）を適用した後、もう一度入力してください。';
+        warning = '店舗情報は保存しましたが、公式URL・駅徒歩・インボイス対応・向く/向かない場面・運営の一言・料金の構造化データ・個室ごとの定員は保存できませんでした。DBに追加列のマイグレーション（0007・0008・0010）を適用した後、もう一度入力してください。';
       }
     }
     if (error || !data) throw new Error('店舗を保存できませんでした。最新の状態を確認してください。');

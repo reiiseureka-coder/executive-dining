@@ -231,9 +231,12 @@ export default function Search({ params, onChange, onNavigate }: SearchProps) {
           </div>
         )}
       </section>
-      <p className="filter-explainer">
-        予算は昼・夜ごとの最低額と必須の追加料金で判定し、平均単価では判定しません。料金や個室の定員が未確認の店は「要確認」と表示します。時間帯は営業時間に基づきます。空席検索ではありません。候補はこのブラウザ内に保存されます。
-      </p>
+      <details className="filter-explainer">
+        <summary>判定方法について</summary>
+        <p>
+          予算は昼・夜ごとの最低額と必須の追加料金で判定し、平均単価や昼夜の区別がない価格帯では判定しません。料金や個室ごとの定員が未確認の店は「要確認」と表示します。人数は個室ごとの定員で判定し、集約された人数幅だけの店は要確認になります。時間帯は営業時間に基づきます。空席検索ではありません。候補はこのブラウザ内に保存されます。
+        </p>
+      </details>
       {storageWarning && (
         <p role="status" className="sample-notice">
           {storageWarning}
@@ -259,15 +262,22 @@ export default function Search({ params, onChange, onNavigate }: SearchProps) {
             <option value="recommended">おすすめ順</option>
             <option value="rating">メンバー評価が高い順</option>
             <option value="reviews">口コミが多い順</option>
-            <option value="price_asc">予算目安が低い順</option>
-            <option value="price_desc">予算目安が高い順</option>
+            <option value="price_asc">料金が低い順（最低額＋必須料金）</option>
+            <option value="price_desc">料金が高い順（最低額＋必須料金）</option>
             <option value="name">店名順</option>
           </select>
         </label>
       </div>
-      <p className="sort-note">
-        おすすめ順は、個室の仕切り（完全個室・部屋個室・半個室の順）と運営確認日の新しさで並べています。広告費による掲載順位・評価の変更はありません。
-      </p>
+      {params.sort === "recommended" && (
+        <p className="sort-note">
+          おすすめ順は、個室の仕切り（完全個室・部屋個室・半個室の順）と運営確認日の新しさで並べています。広告費による掲載順位・評価の変更はありません。
+        </p>
+      )}
+      {(params.sort === "price_asc" || params.sort === "price_desc") && (
+        <p className="sort-note">
+          料金順は、{params.meal === "lunch" ? "昼" : "夜"}の最低額と必須追加料金の合計で並べています。合計が確定しない店は末尾に置いています。
+        </p>
+      )}
       {listing && (results.length || unknown.length ? (
         <div className="restaurant-grid">
           {results.map((restaurant) => (

@@ -1,6 +1,7 @@
 import { Children, cloneElement, isValidElement, useId, useRef, useState, type ReactElement } from 'react';
 import { Building2, Lock, Clock, Phone, Star, FileText } from 'lucide-react';
 import { readDraft } from '../lib/drafts';
+import type { ExtraFee, MealPrice, PrivateRoomUnit } from '../types';
 import {
   hasDuplicateRestaurantName, initialInfoVisibility, missingRestaurantFields, statusLabels,
   type AdminRestaurant, type InitialInfoFields, type RestaurantForm, type Status,
@@ -24,8 +25,8 @@ const INITIAL: RestaurantForm = {
   courseType: '',
   priceRange: '',
   avgPricePerPerson: 0,
-  businessSpecs: { serviceQuality: 3, quietness: 3, accessEase: 3, confidentiality: 3, ambiance: 3 },
-  serviceLevel: 3,
+  businessSpecs: { serviceQuality: null, quietness: null, accessEase: null, confidentiality: null, ambiance: null },
+  serviceLevel: 0,
   drinkAllInclusive: false,
   paymentMethods: [],
   tags: [],
@@ -50,6 +51,8 @@ const INITIAL: RestaurantForm = {
   suitableScenes: '',
   unsuitableScenes: '',
   operatorComment: '',
+  mealPricing: null,
+  privateRooms: null,
 };
 
 function Section({ title, icon: Icon, children }: { title: string; icon: React.ElementType; children: React.ReactNode }) {
@@ -131,6 +134,21 @@ export default function AdminRestaurantForm({
 
   const updateSpec = (key: keyof RestaurantForm['businessSpecs'], value: number | null) =>
     setForm((prev) => ({ ...prev, businessSpecs: { ...prev.businessSpecs, [key]: value } }));
+
+  const mealPrice = (meal: 'lunch' | 'dinner'): MealPrice =>
+    form.mealPricing?.[meal] ?? { minPerPerson: null, extraFees: [], extraFeesUnknown: false, drinksIncluded: null };
+  const updateMeal = (meal: 'lunch' | 'dinner', patch: Partial<MealPrice>) =>
+    setForm((prev) => ({
+      ...prev,
+      mealPricing: { ...prev.mealPricing, [meal]: { ...mealPrice(meal), ...patch } },
+    }));
+  const updateFee = (meal: 'lunch' | 'dinner', index: number, patch: Partial<ExtraFee>) =>
+    updateMeal(meal, {
+      extraFees: mealPrice(meal).extraFees.map((fee, i) => (i === index ? { ...fee, ...patch } : fee)),
+    });
+  const rooms: PrivateRoomUnit[] = form.privateRooms ?? [];
+  const updateRoom = (index: number, patch: Partial<PrivateRoomUnit>) =>
+    update('privateRooms', rooms.map((room, i) => (i === index ? { ...room, ...patch } : room)));
 
   const addTag = () => {
     if (tagInput.trim() && !form.tags.includes(tagInput.trim())) {
@@ -378,11 +396,11 @@ export default function AdminRestaurantForm({
             </button>
           ))}
           <span className="ml-2 text-sm text-slate-500">
-            {['', '要改善', '普通', '良い', '非常に良い', '最高水準'][form.serviceLevel]}
+            {['未確認', '要改善', '普通', '良い', '非常に良い', '最高水準'][form.serviceLevel]}
           </span>
         </div>
         <h4 className="font-medium">会食条件の評価</h4>
-        <p className="text-sm text-slate-500">各項目を1〜5で評価してください（5が最高）。</p>
+        <p className="text-sm text-slate-500">各項目を1〜5で評価してください（5が最高）。未確認の項目は「未確認」のままにしてください。未確認の項目は表示されません。</p>
         <div className="space-y-4">
           {([
             ['serviceQuality', '接客の洗練さ', '礼儀、日英対応、所作の丁寧さ'],
@@ -409,6 +427,94 @@ export default function AdminRestaurantForm({
           ))}
         </div>
       </Section>
+      <Section title="料金と個室の定員（検索判定用）" icon={FileText}>
+        <p className="text-sm text-slate-500">
+          予算検索と人数検索の判定に使う項目です。公式サイトなどの一次情報で確認できたものだけを入力し、確認できない項目は空欄（要確認）のままにしてください。平均単価や昼夜の区別がない価格帯からは入力しないでください。
+        </p>
+        {(['lunch', 'dinner'] as const).map((meal) => {
+          const price = mealPrice(meal);
+          const label = meal === 'lunch' ? '昼' : '夜';
+          return (
+            <div key={meal} className="space-y-3 border-t border-slate-100 pt-4">
+              <h4 className="font-medium">{label}の料金</h4>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <Field label={`${label}の最低額（1人・円）`}>
+                  <input type="number" min={0} value={price.minPerPerson ?? ''} onChange={(e) => updateMeal(meal, { minPerPerson: e.target.value === '' ? null : Number(e.target.value) })} placeholder="未確認は空欄" className={inputCls} />
+                </Field>
+                <Field label="飲み物代">
+                  <select value={price.drinksIncluded === null ? '' : String(price.drinksIncluded)} onChange={(e) => updateMeal(meal, { drinksIncluded: e.target.value === '' ? null : e.target.value === 'true' })} className={selectCls}>
+                    <option value="">未確認</option>
+                    <option value="true">込み</option>
+                    <option value="false">別</option>
+                  </select>
+                </Field>
+              </div>
+              <div className="flex items-center gap-3">
+                <input type="checkbox" id={`fees-unknown-${meal}`} checked={price.extraFeesUnknown} onChange={(e) => updateMeal(meal, { extraFeesUnknown: e.target.checked })} className="w-4 h-4 rounded accent-indigo-500 cursor-pointer" />
+                <label htmlFor={`fees-unknown-${meal}`} className="text-sm text-slate-700 cursor-pointer">必須追加料金があるが金額が確定しない（条件付き・サービス料％など）</label>
+              </div>
+              {price.extraFees.map((fee, index) => (
+                <div key={index} className="grid grid-cols-2 sm:grid-cols-5 gap-2 items-end">
+                  <Field label="追加料金の名称">
+                    <input type="text" value={fee.label} onChange={(e) => updateFee(meal, index, { label: e.target.value })} placeholder="個室料" className={inputCls} />
+                  </Field>
+                  <Field label="金額（円）">
+                    <input type="number" min={0} value={fee.amount || ''} onChange={(e) => updateFee(meal, index, { amount: Number(e.target.value) })} className={inputCls} />
+                  </Field>
+                  <Field label="単位">
+                    <select value={fee.per} onChange={(e) => updateFee(meal, index, { per: e.target.value as ExtraFee['per'] })} className={selectCls}>
+                      <option value="person">1人</option>
+                      <option value="room">1室</option>
+                    </select>
+                  </Field>
+                  <Field label="必須かどうか">
+                    <select value={String(fee.required)} onChange={(e) => updateFee(meal, index, { required: e.target.value === 'true' })} className={selectCls}>
+                      <option value="true">必須</option>
+                      <option value="false">任意</option>
+                    </select>
+                  </Field>
+                  <button type="button" className="px-3 py-2.5 text-sm text-red-600 cursor-pointer" onClick={() => updateMeal(meal, { extraFees: price.extraFees.filter((_, i) => i !== index) })}>削除</button>
+                </div>
+              ))}
+              <button type="button" className="px-3 py-2 text-sm border border-slate-200 rounded-xl cursor-pointer" onClick={() => updateMeal(meal, { extraFees: [...price.extraFees, { label: '個室料', amount: 0, per: 'room', required: true }] })}>
+                {label}の追加料金を追加
+              </button>
+            </div>
+          );
+        })}
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <Field label="料金の出典">
+            <input type="text" value={form.mealPricing?.source ?? ''} onChange={(e) => setForm((prev) => ({ ...prev, mealPricing: { ...prev.mealPricing, source: e.target.value } }))} placeholder="公式サイト（example.com）" className={inputCls} />
+          </Field>
+          <Field label="料金の確認日">
+            <input type="date" value={form.mealPricing?.checkedOn ?? ''} onChange={(e) => setForm((prev) => ({ ...prev, mealPricing: { ...prev.mealPricing, checkedOn: e.target.value } }))} className={inputCls} />
+          </Field>
+        </div>
+        <div className="space-y-3 border-t border-slate-100 pt-4">
+          <h4 className="font-medium">個室ごとの定員</h4>
+          <p className="text-sm text-slate-500">個室タイプごとに最小・最大人数を入力してください。集約された人数幅だけでは入力しないでください。</p>
+          {rooms.map((room, index) => (
+            <div key={index} className="grid grid-cols-2 sm:grid-cols-5 gap-2 items-end">
+              <Field label="個室の名称">
+                <input type="text" value={room.label ?? ''} onChange={(e) => updateRoom(index, { label: e.target.value })} placeholder="洋個室" className={inputCls} />
+              </Field>
+              <Field label="最小人数">
+                <input type="number" min={1} value={room.min || ''} onChange={(e) => updateRoom(index, { min: Number(e.target.value) })} className={inputCls} />
+              </Field>
+              <Field label="最大人数">
+                <input type="number" min={1} value={room.max || ''} onChange={(e) => updateRoom(index, { max: Number(e.target.value) })} className={inputCls} />
+              </Field>
+              <Field label="席の種類">
+                <input type="text" value={room.seatType ?? ''} onChange={(e) => updateRoom(index, { seatType: e.target.value })} placeholder="掘りごたつ" className={inputCls} />
+              </Field>
+              <button type="button" className="px-3 py-2.5 text-sm text-red-600 cursor-pointer" onClick={() => update('privateRooms', rooms.filter((_, i) => i !== index))}>削除</button>
+            </div>
+          ))}
+          <button type="button" className="px-3 py-2 text-sm border border-slate-200 rounded-xl cursor-pointer" onClick={() => update('privateRooms', [...rooms, { label: '', min: 2, max: 6, seatType: '' }])}>
+            個室タイプを追加
+          </button>
+        </div>
+      </Section>
       <Section title="価格と営業" icon={Clock}>
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
           <Field label="価格帯（表示用）" required>
@@ -419,7 +525,7 @@ export default function AdminRestaurantForm({
               </datalist>
             </div>
           </Field>
-          <Field label="1名あたり平均単価（円）">
+          <Field label="1名あたり平均単価（円・参考。検索判定には使いません）">
             <input type="number" value={form.avgPricePerPerson || ''} onChange={(e) => update('avgPricePerPerson', Number(e.target.value))} min={0} placeholder="30000" className={inputCls} />
           </Field>
         </div>
