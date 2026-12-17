@@ -6,6 +6,7 @@ import { useRestaurants } from "../hooks/useRestaurants";
 import { useSavedRestaurants } from "../hooks/useSavedRestaurants";
 import { useSavedMemos } from "../hooks/useSavedMemos";
 import { operatorOneLiner } from "../lib/display";
+import { useScrollRestore } from "../hooks/useScrollRestore";
 
 interface CompareProps {
   params: SearchParams;
@@ -16,6 +17,7 @@ interface CompareProps {
 // 保存→2〜3店比較→URL共有（P9）。上司・秘書への提案にそのまま使える表にする。
 export default function Compare({ params, onChange, onNavigate }: CompareProps) {
   const listing = useRestaurants();
+  useScrollRestore(Boolean(listing));
   const restaurants = listing?.restaurants ?? [];
   const { savedIds } = useSavedRestaurants();
   const { memos, setMemo } = useSavedMemos();
@@ -49,8 +51,8 @@ export default function Compare({ params, onChange, onNavigate }: CompareProps) 
       label: "予算目安（1人）",
       value: (r) =>
         r.priceRange ||
-        (r.avgPricePerPerson === null
-          ? "未掲載"
+        (r.avgPricePerPerson === null || r.avgPricePerPerson <= 0
+          ? "料金は要確認"
           : `¥${r.avgPricePerPerson.toLocaleString()}`),
     },
     {
@@ -139,7 +141,10 @@ export default function Compare({ params, onChange, onNavigate }: CompareProps) 
                     <th key={restaurant.id} scope="col">
                       <button
                         className="compare-name"
-                        onClick={() => onNavigate("detail", restaurant.id)}
+                        onClick={() => onNavigate("detail", restaurant.id, {
+                          compare: selectedIds.join(","),
+                          from: "compare",
+                        })}
                       >
                         {restaurant.name}
                       </button>

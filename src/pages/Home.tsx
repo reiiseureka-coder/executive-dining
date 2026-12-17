@@ -28,7 +28,12 @@ export default function Home({ onNavigate }: HomeProps) {
     .sort(([areaA, countA], [areaB, countB]) => countB - countA || areaA.localeCompare(areaB, "ja"));
   const nagoyaAreas = nagoyaAreaCounts.slice(0, 4).map(([area]) => area).join("・");
   const nagoyaCount = nagoyaAreaCounts.reduce((sum, [, count]) => sum + count, 0);
+  const tokyoCount = restaurants.filter((restaurant) =>
+    restaurant.address.includes("東京都")).length;
+  const osakaCount = restaurants.filter((restaurant) =>
+    restaurant.address.includes("大阪府")).length;
   const presets = presetCounts(restaurants);
+  const keyword = query.trim();
   return (
     <>
       <section className="home-hero page-width">
@@ -64,20 +69,20 @@ export default function Home({ onNavigate }: HomeProps) {
             <span>条件から</span>
             <button
               onClick={() =>
-                onNavigate("search", undefined, { privateRoom: "完全個室" })
+                onNavigate("search", undefined, { query: keyword, privateRoom: "完全個室" })
               }
             >
               完全個室
             </button>
             <button
               onClick={() =>
-                onNavigate("search", undefined, { budget: "20000" })
+                onNavigate("search", undefined, { query: keyword, budget: "20000", meal: "dinner" })
               }
             >
               20,000円以内
             </button>
             <button
-              onClick={() => onNavigate("search", undefined, { meal: "lunch" })}
+              onClick={() => onNavigate("search", undefined, { query: keyword, meal: "lunch" })}
             >
               ランチ
             </button>
@@ -111,7 +116,7 @@ export default function Home({ onNavigate }: HomeProps) {
                 role="listitem"
                 className="preset-card"
                 onClick={() =>
-                  onNavigate("search", undefined, { preset: preset.key })
+                  onNavigate("search", undefined, { query: keyword, preset: preset.key })
                 }
               >
                 <strong>{preset.label}</strong>
@@ -131,7 +136,7 @@ export default function Home({ onNavigate }: HomeProps) {
           </div>
           <button
             className="text-link"
-            onClick={() => onNavigate("search", undefined, {})}
+            onClick={() => onNavigate("search", undefined, { query: keyword })}
           >
             すべてのお店
             <ArrowRight size={16} />
@@ -139,18 +144,20 @@ export default function Home({ onNavigate }: HomeProps) {
         </div>
         <div className="area-list">
           {[
-            { name: "東京", sub: "銀座・六本木・恵比寿・新宿", q: "東京", count: 0 },
+            { name: "東京", sub: "銀座・六本木・恵比寿・新宿", q: "東京", count: tokyoCount },
             {
               name: "名古屋",
               sub: nagoyaAreas || "名駅・伏見・栄・丸の内",
               q: "名古屋",
               count: nagoyaCount,
             },
-            { name: "大阪", sub: "北堀江", q: "大阪", count: 0 },
-          ].map((area) => (
+            { name: "大阪", sub: "北堀江", q: "大阪", count: osakaCount },
+          ].filter((area) => area.count > 0).map((area) => (
             <button
               key={area.name}
-              onClick={() => onNavigate("search", undefined, { query: area.q })}
+              onClick={() => onNavigate("search", undefined, {
+                query: [keyword, area.q].filter(Boolean).join(" "),
+              })}
             >
               <span>
                 <strong>
@@ -168,7 +175,7 @@ export default function Home({ onNavigate }: HomeProps) {
             {nagoyaAreaCounts.map(([area, count]) => (
               <button
                 key={area}
-                onClick={() => onNavigate("search", undefined, { area })}
+                onClick={() => onNavigate("search", undefined, { query: keyword, area })}
               >
                 {area}
                 <small>{count} 店</small>
@@ -202,7 +209,7 @@ export default function Home({ onNavigate }: HomeProps) {
         <div className="section-action">
           <button
             className="outline-button"
-            onClick={() => onNavigate("search", undefined, {})}
+            onClick={() => onNavigate("search", undefined, { query: keyword })}
           >
             条件を指定して探す
             <ArrowRight size={16} />

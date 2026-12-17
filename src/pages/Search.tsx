@@ -6,7 +6,8 @@ import {
   Bookmark,
 } from "lucide-react";
 import type { Page } from "../types";
-import { countWith, countWithout, filterRestaurants, type SearchParams } from "../lib/search";
+import { countWithout, filterWithUnknown, type SearchParams } from "../lib/search";
+import { useScrollRestore } from "../hooks/useScrollRestore";
 import { findPreset } from "../lib/presets";
 import { useRestaurants } from "../hooks/useRestaurants";
 import { useSavedRestaurants } from "../hooks/useSavedRestaurants";
@@ -21,20 +22,22 @@ export default function Search({ params, onChange, onNavigate }: SearchProps) {
   const [expanded, setExpanded] = useState(true);
   const { savedIds, storageWarning } = useSavedRestaurants();
   const listing = useRestaurants();
+  useScrollRestore(Boolean(listing));
   const restaurants = listing?.restaurants ?? [];
   const isSample = listing?.source === "sample";
   const options = (key: "region" | "genre" | "privateRoomType") => [
     ...new Set(restaurants.map((restaurant) => restaurant[key])),
   ];
-  const results = filterRestaurants(restaurants, params, savedIds);
+  const { confirmed: results, unknown } = filterWithUnknown(restaurants, params, savedIds);
   const update = (key: keyof SearchParams, value: string) =>
     onChange({
       ...params,
       [key]: value,
       ...(key === "region" ? { area: "" } : {}),
+      ...(key === "budget" && value && !params.meal ? { meal: "dinner" } : {}),
     });
   const active = Object.entries(params).filter(
-    ([key, value]) => value && key !== "sort",
+    ([key, value]) => value && !["sort", "from", "compare"].includes(key),
   );
   const areas = [
     ...new Set(
@@ -74,6 +77,14 @@ export default function Search({ params, onChange, onNavigate }: SearchProps) {
       })),
     },
     {
+      key: "party",
+      label: "人数",
+      values: [2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 14, 16, 20].map((n) => ({
+        value: String(n),
+        label: `${n}名`,
+      })),
+    },
+    {
       key: "meal",
       label: "時間帯",
       values: [
@@ -83,7 +94,7 @@ export default function Search({ params, onChange, onNavigate }: SearchProps) {
     },
     {
       key: "budget",
-      label: "1人あたりの予算目安",
+      label: "1人あたりの予算",
       values: [
         { value: "15000", label: "15,000円以内" },
         { value: "20000", label: "20,000円以内" },
@@ -133,10 +144,21 @@ export default function Search({ params, onChange, onNavigate }: SearchProps) {
                 >
                   <option value="">指定なし</option>
                   {values.map(({ value, label: optionLabel }) => {
-                    const count = countWith(restaurants, params, key, value, savedIds);
+                    const counted = filterWithUnknown(
+                      restaurants,
+                      { ...params, [key]: value },
+                      savedIds,
+                    );
+                    const count = counted.confirmed.length;
+                    const unknownCount = counted.unknown.length;
                     return (
-                      <option value={value} key={value} disabled={count === 0}>
-                        {optionLabel}（{count}店）
+                      <option
+                        value={value}
+                        key={value}
+                        disabled={count === 0 && unknownCount === 0}
+                      >
+                        {optionLabel}（{count}店
+                        {unknownCount > 0 ? `・要確認${unknownCount}店` : ""}）
                       </option>
                     );
                   })}
@@ -150,7 +172,7 @@ export default function Search({ params, onChange, onNavigate }: SearchProps) {
             className="primary-button sheet-apply"
             onClick={() => setExpanded(false)}
           >
-            {results.length} 店を表示
+            {results.length + unknown.length} 店を表示
           </button>
         )}
         <div className="filter-bottom">
@@ -210,7 +232,7 @@ export default function Search({ params, onChange, onNavigate }: SearchProps) {
         )}
       </section>
       <p className="filter-explainer">
-        予算・時間帯の絞り込みは{isSample ? "サンプルの" : "掲載情報の"}目安金額・営業時間に基づきます。空席検索ではありません。候補はこのブラウザ内に保存されます。
+        予算は昼・夜ごとの最低額と必須の追加料金で判定し、平均単価では判定しません。料金や個室の定員が未確認の店は「要確認」と表示します。時間帯は営業時間に基づきます。空席検索ではありません。候補はこのブラウザ内に保存されます。
       </p>
       {storageWarning && (
         <p role="status" className="sample-notice">
@@ -221,7 +243,8 @@ export default function Search({ params, onChange, onNavigate }: SearchProps) {
         <p role="status" aria-live="polite">
           {listing ? (
             <>
-              <strong>{results.length}</strong> 店{" "}
+              条件に合う店 <strong>{results.length}</strong> 店
+              {unknown.length > 0 && <span> ／ 要確認 {unknown.length} 店</span>}
               <span> / {isSample ? "掲載サンプル" : "掲載店舗"} {restaurants.length} 店</span>
             </>
           ) : "店舗を読み込み中…"}
@@ -245,13 +268,22 @@ export default function Search({ params, onChange, onNavigate }: SearchProps) {
       <p className="sort-note">
         おすすめ順は、個室の仕切り（完全個室・部屋個室・半個室の順）と運営確認日の新しさで並べています。広告費による掲載順位・評価の変更はありません。
       </p>
-      {listing && (results.length ? (
+      {listing && (results.length || unknown.length ? (
         <div className="restaurant-grid">
           {results.map((restaurant) => (
             <RestaurantCard
               key={restaurant.id}
               restaurant={restaurant}
               isSample={isSample}
+              onClick={(id) => onNavigate("detail", id, params)}
+            />
+          ))}
+          {unknown.map(({ restaurant, reasons }) => (
+            <RestaurantCard
+              key={restaurant.id}
+              restaurant={restaurant}
+              isSample={isSample}
+              notice={`要確認：${reasons.join("・")}`}
               onClick={(id) => onNavigate("detail", id, params)}
             />
           ))}

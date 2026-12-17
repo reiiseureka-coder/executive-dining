@@ -6,7 +6,18 @@ export interface BusinessSpecs {
   ambiance: number | null;         // 雰囲気・格式 (1-5)
 }
 
+export interface ExtraFee { label: string; amount: number; per: 'person' | 'room'; required: boolean }
+export interface MealPrice {
+  minPerPerson: number | null;        // 個室利用に必要なコース最低額/人。null=未確認
+  extraFees: ExtraFee[];              // 確認済みの追加料金。空配列=追加料金なしを確認済み
+  extraFeesUnknown: boolean;          // 必須追加料金があるが金額不明
+  drinksIncluded: boolean | null;     // 飲み物代込みか。不明はnull
+}
+export interface PrivateRoomUnit { label?: string; min: number; max: number; seatType?: string }
+
 export interface Restaurant {
+  mealPricing?: { lunch?: MealPrice | null; dinner?: MealPrice | null } | null;
+  privateRooms?: PrivateRoomUnit[] | null;   // 個室ごとの定員
   id: string;
   name: string;
   nameEn: string;

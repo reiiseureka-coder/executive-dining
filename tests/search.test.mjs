@@ -30,6 +30,7 @@ const list = [
     nearestStation: "大阪駅",
     address: "大阪府大阪市",
     avgPricePerPerson: 18000,
+    mealPricing: { dinner: { minPerPerson: 18000, extraFees: [], extraFeesUnknown: false, drinksIncluded: null } },
     openHours: "17:00〜22:00",
   },
 ];
@@ -162,4 +163,118 @@ test("preset filter and count helpers avoid zero-result dead ends", () => {
   );
   assert.equal(countWith(all, {}, "privateRoom", "完全個室"), 1);
   assert.equal(countWithout(all, { preset: "executive" }, "preset"), 2);
+});
+
+import { extractParty, filterWithUnknown, judgeBudget, judgeCapacity, parseCapacityRanges } from "../src/lib/search.ts";
+import { toRestaurant } from "../src/lib/restaurants.ts";
+
+function price(minPerPerson, extraFees = [], extraFeesUnknown = false, drinksIncluded = null) {
+  return { minPerPerson, extraFees, extraFeesUnknown, drinksIncluded };
+}
+const dinner = (value) => ({ ...base, mealPricing: { dinner: value } });
+const roomFee = { label: "個室料", per: "room", amount: 3300, required: true };
+
+test("最低額と必須料金の合計が予算ちょうど、1円超過、端数切り上げ", () => {
+  const shop = dinner(price(19500, [roomFee]));
+  assert.equal(judgeBudget(shop, 20325, undefined, 4).verdict, "within");
+  for (const budget of [20324, 20000]) {
+    const result = judgeBudget(shop, budget, "dinner", 4);
+    assert.equal(result.totalPerPerson, 20325);
+    assert.equal(result.verdict, "over");
+  }
+  assert.equal(judgeBudget(shop, 20000, undefined, 8).totalPerPerson, 19913);
+  for (const n of [undefined, 0, -1]) {
+    const result = judgeBudget(shop, 20000, undefined, n);
+    assert.equal(result.verdict, "unknown");
+    assert.match(result.notes.join(), /個室料1室3,300円、人数/);
+  }
+});
+
+test("追加料金なし、任意料金、1人ごとの必須料金、飲み物の扱い", () => {
+  assert.equal(judgeBudget(dinner(price(100)), 100).totalPerPerson, 100);
+  assert.equal(judgeBudget(dinner(price(100)), 100).verdict, "within");
+  assert.equal(judgeBudget(dinner(price(101)), 100).verdict, "over");
+  const fees = [{ ...roomFee, required: false }, { ...roomFee, label: "席料", per: "person" }];
+  for (const [included, note] of [[true, "飲み物代込み"], [false, "飲み物代別"], [null, "飲み物代は含めていません（要確認）"]]) {
+    const result = judgeBudget(dinner(price(100, fees, false, included)), 3400);
+    assert.equal(result.totalPerPerson, 3400);
+    assert.ok(result.notes.includes(note));
+    assert.match(result.notes.join(), /任意/);
+  }
+});
+
+test("平均単価や価格帯から最低額を補わず、昼夜別に判定", () => {
+  for (const shop of [base, dinner(null), ...[0, -1, null].map(n => dinner(price(n)))]) {
+    assert.equal(judgeBudget({ ...shop, priceRange: "1万円" }, 40000).verdict, "unknown");
+  }
+  const shop = { ...base, mealPricing: { lunch: price(500), dinner: price(900, [], true) } };
+  assert.equal(judgeBudget(shop, 1000, "lunch").verdict, "within");
+  assert.equal(judgeBudget(shop, 899).verdict, "over");
+  assert.equal(judgeBudget(shop, 1000).verdict, "unknown");
+  assert.match(judgeBudget(shop, 1000).notes.join(), /夜.*要確認/);
+});
+
+test("定員の両端、範囲外、空白、未確認、構造化データ優先", () => {
+  const shop = { ...base, privateRoomCapacity: "2〜6名、4〜10名、12〜30名" };
+  for (const n of [2, 6, 10, 12, 30]) assert.equal(judgeCapacity(shop, n).verdict, "ok");
+  for (const n of [1, 31]) assert.equal(judgeCapacity(shop, n).verdict, "no");
+  assert.equal(judgeCapacity(shop, 11).verdict, "unknown");
+  assert.equal(judgeCapacity(base, 4).verdict, "unknown");
+  assert.equal(judgeCapacity({ ...shop, privateRooms: [{ min: 4, max: 5 }] }, 6).verdict, "no");
+  assert.deepEqual(parseCapacityRanges("２～８名 × ４室"), [{ min: 2, max: 8 }]);
+  assert.deepEqual(parseCapacityRanges("4名、最大10名、10名まで、6名〜"), [
+    { min: 4, max: 4 }, { min: 1, max: 10 }, { min: 1, max: 10 }, { min: 6, max: Infinity },
+  ]);
+});
+
+test("人数抽出、明示人数優先、AND検索、入力順と個別解除", () => {
+  const shop = { ...base, area: "名駅", privateRoomCapacity: "4名" };
+  const shops = [shop, { ...shop, area: "栄" }, { ...shop, privateRoomType: "なし" }, { ...shop, privateRoomCapacity: "6名" }];
+  for (const n of ["4名", "4人", "４名"]) {
+    const query = "名駅 個室 " + n;
+    assert.deepEqual(extractParty(query), { party: 4, query: "名駅 個室" });
+    assert.deepEqual(filterRestaurants(shops, { query }), [shop]);
+    assert.deepEqual(filterRestaurants(shops, { party: "6", query }), [shops[3]]);
+  }
+  const params = { query: "個室", area: "名駅", party: "4" };
+  assert.deepEqual(filterRestaurants(shops, params), filterRestaurants(shops, { party: "4", area: "名駅", query: "個室" }));
+  assert.equal(countWithout(shops, params, "party"), 2);
+  assert.equal(countWith(shops, params, "party", "4"), 1);
+});
+
+test("和食同義語はジャンルとタグに適用し、数字入り店名も検索できる", () => {
+  const shops = [{ ...base, genre: "日本料理" }, { ...base, name: "和食処３丁目" }, { ...base, tags: ["京懐石"] }];
+  assert.deepEqual(filterRestaurants(shops, { query: "和食" }), shops);
+  assert.deepEqual(filterRestaurants(shops, { genre: "和食" }), [shops[0], shops[2]]);
+  assert.deepEqual(filterRestaurants(shops, { query: "和食処3丁目" }), [shops[1]]);
+});
+
+test("要確認の理由を併記し、予算超過・定員外・他条件不一致は除外", () => {
+  const shop = { ...base };
+  const ok = { ...dinner(price(100)), privateRoomCapacity: "4名" };
+  const shops = [shop, ok, { ...shop, privateRoomCapacity: "6名" }, { ...shop, mealPricing: { dinner: price(101) } }];
+  const params = { party: "4", budget: "100" };
+  assert.deepEqual(filterWithUnknown(shops, params), {
+    confirmed: [ok], unknown: [{ restaurant: shop, reasons: ["4名で使える個室か要確認", "夜の料金が要確認"] }],
+  });
+  assert.equal(countWith(shops, params, "budget", "100"), 1);
+  assert.deepEqual(parseRoute(routeHash("compare", undefined, { ...params, from: "compare", compare: "1,2" })).params,
+    { ...params, compare: "1,2", from: "compare" });
+});
+
+test("単価不明は昇降順とも末尾、0円店は予算目安プリセットに入らない", () => {
+  const missing = [null, 0, -1].map(avgPricePerPerson => ({ ...base, avgPricePerPerson }));
+  for (const sort of ["price_asc", "price_desc"])
+    assert.deepEqual(filterRestaurants([...missing, ...list], { sort }).slice(2), missing);
+  assert.deepEqual(filterRestaurants(missing, { preset: "team" }), []);
+  assert.equal(filterRestaurants([{ ...base, privateRoomCapacity: "４名、２〜６名" }], { preset: "quiet" }).length, 1);
+});
+
+test("不正な追加料金は時間帯単位で無効にし、列の型不一致を安全に扱う", () => {
+  const shop = toRestaurant({
+    meal_pricing: { lunch: price(100), dinner: price(100, [{ ...roomFee, amount: "3300" }]) },
+    private_rooms: [{ min: 6, max: 2 }],
+  });
+  assert.deepEqual(shop.mealPricing, { lunch: price(100), dinner: null });
+  assert.equal(shop.privateRooms, null);
 });

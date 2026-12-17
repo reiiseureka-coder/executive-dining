@@ -1,4 +1,5 @@
 import type { Restaurant } from "../types/index.ts";
+import { capacityRanges } from "./capacity.ts";
 
 // 目的プリセット（P1）
 // 掲載50店規模では条件を細かく組み合わせるほど0件になりやすいため、
@@ -44,11 +45,9 @@ export const purposePresets: PurposePreset[] = [
     description: "完全個室で、少人数でも使える店",
     conditions: ["完全個室", "2名から使える個室"],
     // 掲載店の大半が完全個室のため、個室の最小人数でも絞る
-    matches: (restaurant) => {
-      if (restaurant.privateRoomType !== "完全個室") return false;
-      const min = (restaurant.privateRoomCapacity ?? "").match(/(\d+)\s*[〜~]/);
-      return min !== null && Number(min[1]) <= 2;
-    },
+    matches: (restaurant) =>
+      restaurant.privateRoomType === "完全個室" &&
+      capacityRanges(restaurant).some(({ min }) => min <= 2),
   },
   {
     key: "overseas",
@@ -66,6 +65,7 @@ export const purposePresets: PurposePreset[] = [
     conditions: ["予算目安15,000円以内"],
     matches: (restaurant) =>
       restaurant.avgPricePerPerson !== null &&
+      restaurant.avgPricePerPerson > 0 &&
       restaurant.avgPricePerPerson <= 15000,
   },
 ];

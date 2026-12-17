@@ -7,6 +7,7 @@ interface RestaurantCardProps {
   onClick: (id: string) => void;
   featured?: boolean;
   isSample?: boolean;
+  notice?: string;
 }
 
 // 一覧カードは比較の単位（P3）。個室区分・人数・予算・駅・評価と件数・
@@ -19,6 +20,7 @@ export default function RestaurantCard({
   restaurant,
   onClick,
   isSample = true,
+  notice,
 }: RestaurantCardProps) {
   const { savedIds, toggleSaved } = useSavedRestaurants();
   const saved = savedIds.includes(restaurant.id);
@@ -27,8 +29,8 @@ export default function RestaurantCard({
   const memberCount = restaurant.memberReviewCount ?? 0;
   const budget = restaurant.priceRange
     ? restaurant.priceRange
-    : restaurant.avgPricePerPerson === null
-      ? "予算未掲載"
+    : restaurant.avgPricePerPerson === null || restaurant.avgPricePerPerson <= 0
+      ? "料金は要確認"
       : `目安 ¥${restaurant.avgPricePerPerson.toLocaleString()} / 人`;
   return (
     <article className="restaurant-card dense-card">
@@ -99,6 +101,7 @@ export default function RestaurantCard({
               `（${restaurant.privateRoomCapacity}）`}
           </span>
           <span className="fact-budget">{budget}</span>
+          {notice && <span className="fact-notice">{notice}</span>}
         </div>
         {oneLiner && <p className="dense-oneliner">{oneLiner}</p>}
         {tags.length > 0 && (

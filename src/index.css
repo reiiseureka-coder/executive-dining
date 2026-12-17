@@ -1543,6 +1543,7 @@ figure {
 }
 .fact-room { color: #354b2e; font-weight: 600; }
 .fact-budget { color: #454b40; }
+.fact-notice { color: #8a5a12; font-weight: 600; }
 .dense-oneliner {
   margin-top: 10px;
   font-size: 12.5px;

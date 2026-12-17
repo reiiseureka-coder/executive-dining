@@ -1,5 +1,5 @@
 import { restaurants as samples } from "../data/mockData.ts";
-import type { Restaurant } from "../types/index.ts";
+import type { MealPrice, PrivateRoomUnit, Restaurant } from "../types/index.ts";
 import { supabase } from "./supabase.ts";
 
 export type RestaurantRow = {
@@ -48,7 +48,36 @@ export type RestaurantRow = {
   suitable_scenes?: string | null;
   unsuitable_scenes?: string | null;
   operator_comment?: string | null;
+  meal_pricing?: unknown;
+  private_rooms?: unknown;
 };
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+function mealPrice(value: unknown): MealPrice | null {
+  if (!isRecord(value)) return null;
+  const { minPerPerson, extraFees, extraFeesUnknown, drinksIncluded } = value;
+  if (
+    !(minPerPerson === null || (typeof minPerPerson === "number" && Number.isFinite(minPerPerson))) ||
+    typeof extraFeesUnknown !== "boolean" ||
+    !(drinksIncluded === null || typeof drinksIncluded === "boolean") ||
+    !Array.isArray(extraFees) ||
+    !extraFees.every(fee => isRecord(fee) && typeof fee.label === "string" &&
+      typeof fee.amount === "number" && Number.isFinite(fee.amount) && fee.amount >= 0 &&
+      (fee.per === "room" || fee.per === "person") && typeof fee.required === "boolean")
+  ) return null;
+  return { minPerPerson, extraFees, extraFeesUnknown, drinksIncluded } as MealPrice;
+}
+
+function isRoom(room: unknown): room is PrivateRoomUnit {
+  return isRecord(room) &&
+    typeof room.min === "number" && Number.isSafeInteger(room.min) && room.min > 0 &&
+    typeof room.max === "number" && Number.isSafeInteger(room.max) && room.max >= room.min &&
+    (room.label === undefined || typeof room.label === "string") &&
+    (room.seatType === undefined || typeof room.seatType === "string");
+}
 
 function score(value: unknown) {
   return typeof value === "number" && value >= 1 && value <= 5 ? value : null;
@@ -57,6 +86,12 @@ function score(value: unknown) {
 export function toRestaurant(row: RestaurantRow): Restaurant {
   const specs = row.business_specs;
   return {
+    mealPricing: isRecord(row.meal_pricing) ? {
+      lunch: mealPrice(row.meal_pricing.lunch),
+      dinner: mealPrice(row.meal_pricing.dinner),
+    } : null,
+    privateRooms: Array.isArray(row.private_rooms) && row.private_rooms.every(isRoom)
+      ? row.private_rooms : null,
     id: row.id,
     name: row.name,
     nameEn: row.name_en ?? "",
@@ -139,8 +174,10 @@ export const RESTAURANT_COLUMNS = [
 
 // マイグレーション0008で追加される列。未適用の間は取得に失敗するため、
 // 失敗したら通常列だけで取り直し、画面が壊れないようにする。
-export const RESTAURANT_EXTENDED_COLUMNS =
+const previousExtendedColumns =
   "station_walk_minutes,receipt_available,invoice_available,suitable_scenes,unsuitable_scenes,operator_comment,official_url";
+export const RESTAURANT_EXTENDED_COLUMNS =
+  previousExtendedColumns + ",meal_pricing,private_rooms";
 
 const fallback: RestaurantListing = { restaurants: samples, source: "sample" };
 
@@ -231,6 +268,7 @@ export async function getRestaurants(client = supabase): Promise<RestaurantListi
   try {
     const restaurants =
       (await load(`${RESTAURANT_COLUMNS},${RESTAURANT_EXTENDED_COLUMNS}`)) ??
+      (await load(`${RESTAURANT_COLUMNS},${previousExtendedColumns}`)) ??
       (await load(RESTAURANT_COLUMNS));
     if (!restaurants) return fallback;
     return {

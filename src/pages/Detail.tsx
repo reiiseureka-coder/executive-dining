@@ -12,6 +12,7 @@ import {
   Map as MapIcon,
 } from "lucide-react";
 import type { Page } from "../types";
+import type { SearchParams } from "../lib/search";
 import { reviews as allReviews } from "../data/mockData";
 import { useRestaurants } from "../hooks/useRestaurants";
 import { useSavedRestaurants } from "../hooks/useSavedRestaurants";
@@ -29,7 +30,8 @@ import {
 } from "../lib/reviews";
 interface DetailProps {
   restaurantId: string;
-  onNavigate: (page: Page, id?: string, params?: { compare?: string }) => void;
+  params?: SearchParams;
+  onNavigate: (page: Page, id?: string, params?: SearchParams) => void;
 }
 const initialDraft = {
   rating: 0,
@@ -61,7 +63,18 @@ const specLabels = {
   confidentiality: "機密性",
   ambiance: "雰囲気",
 };
-export default function Detail({ restaurantId, onNavigate }: DetailProps) {
+export default function Detail({ restaurantId, params = {}, onNavigate }: DetailProps) {
+  const fromCompare = params.from === "compare" || Boolean(params.compare);
+  const goBack = () => {
+    if (fromCompare) {
+      onNavigate("compare", undefined, { compare: params.compare });
+    } else {
+      const searchParams = { ...params };
+      delete searchParams.from;
+      delete searchParams.compare;
+      onNavigate("search", undefined, searchParams);
+    }
+  };
   const listing = useRestaurants();
   const isSample = listing?.source === "sample";
   const restaurant = listing?.restaurants.find((entry) => entry.id === restaurantId);
@@ -119,8 +132,8 @@ export default function Detail({ restaurantId, onNavigate }: DetailProps) {
       <div className="page-width empty-state">
         <h1>店舗が見つかりませんでした</h1>
         <p>URLをご確認いただくか、お店の一覧から探してください。</p>
-        <button className="primary-button" onClick={() => onNavigate("search")}>
-          お店の一覧へ
+        <button className="primary-button" onClick={goBack}>
+          {fromCompare ? "比較表に戻る" : "お店の一覧へ"}
         </button>
       </div>
     );
@@ -192,9 +205,9 @@ export default function Detail({ restaurantId, onNavigate }: DetailProps) {
   return (
     <div className="page-width detail-page">
       <div className="detail-navigation">
-        <button className="text-link" onClick={() => onNavigate("search")}>
+        <button className="text-link" onClick={goBack}>
           <ArrowLeft size={16} />
-          条件を保って一覧に戻る
+          {fromCompare ? "比較表に戻る" : "条件を保って一覧に戻る"}
         </button>
         <button
           className={`outline-button ${saved ? "saved-detail" : ""}`}
@@ -254,8 +267,8 @@ export default function Detail({ restaurantId, onNavigate }: DetailProps) {
             </span>
             <span>
               <small>{isSample ? "予算目安の例 / 人" : "予算目安 / 人"}</small>
-              {restaurant.avgPricePerPerson === null
-                ? "未掲載"
+              {restaurant.avgPricePerPerson === null || restaurant.avgPricePerPerson <= 0
+                ? "料金は要確認"
                 : `¥${restaurant.avgPricePerPerson.toLocaleString()}`}
             </span>
           </div>
@@ -301,8 +314,8 @@ export default function Detail({ restaurantId, onNavigate }: DetailProps) {
               <dt>予算目安（1人）</dt>
               <dd>
                 {restaurant.priceRange ||
-                  (restaurant.avgPricePerPerson === null
-                    ? "未掲載"
+                  (restaurant.avgPricePerPerson === null || restaurant.avgPricePerPerson <= 0
+                    ? "料金は要確認"
                     : `¥${restaurant.avgPricePerPerson.toLocaleString()}`)}
                 {restaurant.courseType && `／${restaurant.courseType}`}
               </dd>
