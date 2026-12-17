@@ -243,12 +243,7 @@ export default function Detail({ restaurantId, onNavigate }: DetailProps) {
                   </span>
                 </>
               ) : (
-                <span>
-                  メンバー口コミ 0 件
-                  {restaurant.initialInfo
-                    ? "（運営の初期情報を掲載中）"
-                    : ""}
-                </span>
+                <span>メンバー口コミ 0 件</span>
               )}
             </p>
           )}
@@ -281,8 +276,8 @@ export default function Detail({ restaurantId, onNavigate }: DetailProps) {
         )}
       </section>
       {!isSample && (
-        <section className="decision-summary" aria-label="会食判断サマリー">
-          <h2>会食判断サマリー</h2>
+        <section className="decision-summary" aria-label="個室と料金">
+          <h2>個室と料金</h2>
           <dl>
             <div>
               <dt>個室</dt>
@@ -381,24 +376,25 @@ export default function Detail({ restaurantId, onNavigate }: DetailProps) {
           <div className="detail-main">
             {!isSample && restaurant.initialInfo && (
               <section className="detail-section initial-info">
-                <h2>運営の初期情報</h2>
+                <h2>お店について</h2>
                 <p>{restaurant.initialInfo.summary}</p>
                 <p className="freshness">
                   出典：{restaurant.initialInfo.sourceService}／運営確認日：
                   {restaurant.initialInfo.sourceCheckedOn}
-                  。メンバー口コミが3件集まると、この初期情報は表示されなくなります。
                 </p>
               </section>
             )}
-            <section className="detail-section">
-              <h2>店舗紹介</h2>
-              <p>{restaurant.description || "店舗紹介は準備中です。"}</p>
-              {isSample && (
-                <p className="sample-caption">
-                  説明文は動作確認用の例です。実店舗による掲載承認や取材に基づく情報ではありません。
-                </p>
-              )}
-            </section>
+            {(restaurant.description?.trim() || isSample) && (
+              <section className="detail-section">
+                <h2>店舗紹介</h2>
+                {restaurant.description?.trim() && <p>{restaurant.description}</p>}
+                {isSample && (
+                  <p className="sample-caption">
+                    説明文は動作確認用の例です。実店舗による掲載承認や取材に基づく情報ではありません。
+                  </p>
+                )}
+              </section>
+            )}
             <section className="detail-section">
               <h2>個室・コース・営業時間など</h2>
               <dl className="details-list">
@@ -461,7 +457,7 @@ export default function Detail({ restaurantId, onNavigate }: DetailProps) {
             </section>
             {!isSample && (
               <section className="detail-section freshness-section">
-                <h2>情報の鮮度</h2>
+                <h2>最終確認日</h2>
                 <p>
                   {restaurant.initialInfo
                     ? `運営確認日：${restaurant.initialInfo.sourceCheckedOn}（出典：${restaurant.initialInfo.sourceService}）`
@@ -506,11 +502,6 @@ export default function Detail({ restaurantId, onNavigate }: DetailProps) {
             <p className="sample-caption">
               Google検索へ移動します。予約の受付・空席確認は行っていません。
             </p>
-            <div className="ai-preparation">
-              <Lock size={16} />
-              <h3>AI分析は準備中</h3>
-              <p>確認済みデータと安全なサーバー接続の整備後に公開予定です。</p>
-            </div>
           </aside>
         </div>
       )}
@@ -554,7 +545,7 @@ export default function Detail({ restaurantId, onNavigate }: DetailProps) {
                   <p>
                     このお店のメンバー口コミはまだありません。
                     {restaurant.initialInfo
-                      ? "運営の初期情報を店舗情報タブに掲載しています。"
+                      ? "「お店について」を店舗情報タブに掲載しています。"
                       : ""}
                   </p>
                 </div>

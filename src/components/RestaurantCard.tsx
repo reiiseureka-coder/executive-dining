@@ -83,10 +83,7 @@ export default function RestaurantCard({
               <span>メンバー口コミ {memberCount} 件</span>
             </>
           ) : (
-            <span>
-              メンバー口コミ 0 件
-              {restaurant.initialInfo ? "・運営の初期情報を掲載中" : ""}
-            </span>
+            <span>メンバー口コミ 0 件</span>
           )}
         </p>
         <p className="restaurant-station">

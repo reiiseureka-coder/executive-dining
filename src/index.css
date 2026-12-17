@@ -692,7 +692,21 @@ figure {
 }
 .about-page,
 .company-page {
-  width: min(840px, calc(100% - 80px));
+  width: 100%;
+  margin-inline: 0;
+  padding-inline: 40px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+.about-page > *,
+.company-page > * {
+  width: min(840px, 100%);
+}
+.about-page > .about-copy,
+.company-page > .company-table {
+  width: min(720px, 100%);
+  margin-inline-end: clamp(0px, calc(100% - 720px), 120px);
 }
 .about-copy {
   width: min(720px, 100%);
@@ -825,7 +839,9 @@ figure {
   }
   .about-page,
   .company-page {
-    width: min(840px, calc(100% - 48px));
+    width: 100%;
+    margin-inline: 0;
+    padding-inline: 24px;
   }
   .home-hero {
     gap: 32px;
@@ -856,7 +872,9 @@ figure {
   }
   .about-page,
   .company-page {
-    width: min(840px, calc(100% - 36px));
+    width: 100%;
+    margin-inline: 0;
+    padding-inline: 18px;
   }
   .header-inner {
     height: 72px;
