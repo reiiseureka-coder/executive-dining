@@ -1,3 +1,4 @@
+import { capacityRanges } from "./capacity.ts";
 import type { Restaurant } from "../types/index.ts";
 
 // 目的プリセット（P1）
@@ -23,16 +24,16 @@ const partitionedRoom = (restaurant: Restaurant) =>
 export const purposePresets: PurposePreset[] = [
   {
     key: "first-meeting",
-    label: "初回の商談",
-    description: "仕切りのある個室で、駅から迷わず着ける店",
+    label: "駅近・駅直結の個室",
+    description: "駅近または駅直結で、完全個室か部屋個室がある店",
     conditions: ["完全個室・部屋個室", "駅近・駅直結"],
     matches: (restaurant) =>
-      partitionedRoom(restaurant) && hasTag(restaurant, ["駅近", "駅直結"]),
+      partitionedRoom(restaurant) && (restaurant.stationDirect === true || hasTag(restaurant, ["駅近", "駅直結"])),
   },
   {
     key: "executive",
-    label: "役員・目上のゲスト",
-    description: "完全個室で、格式のある店",
+    label: "完全個室のホテル・老舗・料亭",
+    description: "ホテル・老舗・料亭のいずれかに該当し、完全個室がある店",
     conditions: ["完全個室", "ホテル・老舗・料亭"],
     matches: (restaurant) =>
       restaurant.privateRoomType === "完全個室" &&
@@ -40,32 +41,29 @@ export const purposePresets: PurposePreset[] = [
   },
   {
     key: "quiet",
-    label: "静かに話したい",
-    description: "完全個室で、少人数でも使える店",
+    label: "2名から使える完全個室",
+    description: "個室の最小利用人数が2名以下の店",
     conditions: ["完全個室", "2名から使える個室"],
-    // 掲載店の大半が完全個室のため、個室の最小人数でも絞る
-    matches: (restaurant) => {
-      if (restaurant.privateRoomType !== "完全個室") return false;
-      const min = (restaurant.privateRoomCapacity ?? "").match(/(\d+)\s*[〜~]/);
-      return min !== null && Number(min[1]) <= 2;
-    },
+    matches: (restaurant) =>
+      restaurant.privateRoomType === "完全個室" &&
+      capacityRanges(restaurant).some(({ min }) => min <= 2),
   },
   {
     key: "overseas",
-    label: "海外ゲスト",
-    description: "ホテル内か、名古屋らしい料理の店",
-    conditions: ["個室あり", "ホテル・名古屋めし・うなぎ・ひつまぶし"],
+    label: "名古屋らしい料理の個室",
+    description: "名古屋めし・うなぎ・ひつまぶしのいずれかのタグがあり、個室がある店",
+    conditions: ["個室あり", "名古屋めし・うなぎ・ひつまぶし"],
     matches: (restaurant) =>
       restaurant.privateRoomType !== "なし" &&
-      hasTag(restaurant, ["ホテル", "名古屋めし", "うなぎ", "ひつまぶし"]),
+      hasTag(restaurant, ["名古屋めし", "うなぎ", "ひつまぶし"]),
   },
   {
     key: "team",
-    label: "社内の懇親",
-    description: "予算目安が抑えめで、人数の融通が利く店",
-    conditions: ["予算目安15,000円以内"],
+    label: "予算目安15,000円以内",
+    description: "1人あたりの平均単価が15,000円以内の店",
+    conditions: ["平均単価の目安15,000円以内"],
     matches: (restaurant) =>
-      restaurant.avgPricePerPerson !== null &&
+      restaurant.avgPricePerPerson !== null && restaurant.avgPricePerPerson > 0 &&
       restaurant.avgPricePerPerson <= 15000,
   },
 ];

@@ -5,7 +5,10 @@ import type { SearchParams } from "../lib/search";
 import { useRestaurants } from "../hooks/useRestaurants";
 import { useSavedRestaurants } from "../hooks/useSavedRestaurants";
 import { useSavedMemos } from "../hooks/useSavedMemos";
-import { operatorOneLiner } from "../lib/display";
+import { useScrollRestore } from "../hooks/useScrollRestore";
+import { buildShareText } from "../lib/share";
+import { capacityRanges } from "../lib/capacity";
+import { feeText, mealText, officialLink, operatorOneLiner, periodLabel, periods, roomText } from "../lib/display";
 
 interface CompareProps {
   params: SearchParams;
@@ -19,7 +22,8 @@ export default function Compare({ params, onChange, onNavigate }: CompareProps) 
   const restaurants = listing?.restaurants ?? [];
   const { savedIds } = useSavedRestaurants();
   const { memos, setMemo } = useSavedMemos();
-  const [copied, setCopied] = useState(false);
+  useScrollRestore(Boolean(listing));
+  const [notice, setNotice] = useState("");
   const selectedIds = (params.compare ?? "")
     .split(",")
     .filter((id) => restaurants.some((restaurant) => restaurant.id === id))
@@ -35,38 +39,48 @@ export default function Compare({ params, onChange, onNavigate }: CompareProps) 
     const next = selectedIds.includes(id)
       ? selectedIds.filter((entry) => entry !== id)
       : [...selectedIds, id].slice(0, 3);
-    onChange({ compare: next.join(",") });
+    setNotice("");
+    onChange({ compare: next.join(","), first: next.find(id => id === params.first) });
   };
-  const rows: { label: string; value: (restaurant: Restaurant) => string }[] = [
-    { label: "エリア・最寄り駅", value: (r) => `${r.area}／${r.nearestStation}${r.stationWalkMinutes != null ? ` 徒歩${r.stationWalkMinutes}分` : ""}` },
-    { label: "料理", value: (r) => r.genre },
-    {
-      label: "個室",
-      value: (r) =>
-        `${r.privateRoomType}${r.privateRoomCapacity ? `（${r.privateRoomCapacity}）` : ""}`,
-    },
-    {
-      label: "予算目安（1人）",
-      value: (r) =>
-        r.priceRange ||
-        (r.avgPricePerPerson === null
-          ? "未掲載"
-          : `¥${r.avgPricePerPerson.toLocaleString()}`),
-    },
-    {
-      label: "メンバー評価",
-      value: (r) =>
-        (r.memberReviewCount ?? 0) > 0 && r.memberRating != null
-          ? `${r.memberRating.toFixed(1)}（口コミ ${r.memberReviewCount} 件）`
-          : "口コミ 0 件",
-    },
-    {
-      label: "静かさ（運営の目安）",
-      value: (r) =>
-        r.businessSpecs.quietness === null
-          ? "未確認"
-          : `${r.businessSpecs.quietness} / 5`,
-    },
+  const first = selectedIds.find(id => id === params.first);
+  const compare = selectedIds.join(",");
+  const hasReviews = selected.some(r => r.memberReviewCount);
+  const common: string[] = [];
+  for (const key of ["privateRoomType", "area", "genre"] as const) {
+    const value = selected[0]?.[key];
+    if (value && selected.every(r => r[key] === value)) common.push(value);
+  }
+  if (!hasReviews) common.push("メンバー口コミはまだありません");
+  if (selected.every(r => !capacityRanges(r).length)) common.push("定員要確認");
+  for (const meal of periods) {
+    if (selected.every(r => !(Number(r.mealPricing?.[meal]?.minPerPerson) > 0)))
+      common.push(periodLabel(meal) + "の食事代要確認");
+    if (selected.every(r => !r.mealPricing?.[meal] || r.mealPricing[meal].extraFeesUnknown))
+      common.push(periodLabel(meal) + "の追加料金要確認");
+  }
+  const copy = async (intro: boolean) => {
+    const url = window.location.href;
+    try {
+      await navigator.clipboard.writeText(intro ? buildShareText(selected, url, first) : url);
+      setNotice(intro ? "紹介文をコピーしました" : "比較表のURLをコピーしました");
+    } catch {
+      setNotice("コピーできませんでした。ブラウザのクリップボード権限をご確認ください。");
+    }
+  };
+  const rows: { label: string; value: (restaurant: Restaurant) => React.ReactNode }[] = [
+    { label: "1人の食事代", value: r => periods.map(meal =>
+      <p key={meal}>{periodLabel(meal)}：{mealText(r, meal)}</p>) },
+    { label: "追加料金", value: r => periods.map(meal =>
+      <p key={meal}>{periodLabel(meal)}：{feeText(r, meal)}</p>) },
+    { label: "席の条件", value: roomText },
+    { label: "注意点", value: r => r.unsuitableScenes || "未確認" },
+    { label: "場所", value: r => [r.area, r.nearestStation,
+      r.stationWalkMinutes != null && `徒歩${r.stationWalkMinutes}分`, r.address].filter(Boolean).join("／") },
+    { label: "公式情報", value: r => {
+      const {href, label} = officialLink(r);
+      return <a className="underline" href={href} target="_blank" rel="noopener noreferrer">{label}</a>;
+    }},
+    { label: "料理", value: r => r.genre },
     {
       label: "会計",
       value: (r) =>
@@ -78,16 +92,16 @@ export default function Compare({ params, onChange, onNavigate }: CompareProps) 
           .filter(Boolean)
           .join("／") || "未確認",
     },
-    { label: "運営の一言", value: (r) => operatorOneLiner(r) || "—" },
-    {
-      label: "向いていない場面・注意点",
-      value: (r) => r.unsuitableScenes || "—",
-    },
-    {
-      label: "運営確認日",
-      value: (r) => r.initialInfo?.sourceCheckedOn ?? "未掲載",
-    },
+    { label: "最終確認日", value: r => r.initialInfo?.sourceCheckedOn || "未掲載" },
   ];
+  if (hasReviews) rows.push({
+    label: "メンバー評価",
+    value: r => r.memberReviewCount
+      ? `${r.memberRating?.toFixed(1) ?? ""}（口コミ ${r.memberReviewCount} 件）`
+      : "口コミなし",
+  });
+  if (selected.some(operatorOneLiner))
+    rows.push({ label: "運営の一言", value: r => operatorOneLiner(r) || "—" });
   return (
     <div className="page-width compare-page">
       <div className="page-heading">
@@ -130,6 +144,15 @@ export default function Compare({ params, onChange, onNavigate }: CompareProps) 
       )}
       {selected.length > 0 && (
         <>
+          <div className="compare-share">
+            <button className="primary-button" onClick={() => copy(false)}>
+              <Copy size={15} />比較表のURLをコピー
+            </button>
+            <button className="outline-button" onClick={() => copy(true)}>紹介文をコピー</button>
+            <p role="status">{notice}</p>
+            <p>個人メモはこの端末のブラウザ内だけに保存され、URLや紹介文には含まれません。</p>
+          </div>
+          {common.length > 0 && <p className="compare-common">共通条件：{common.join("／")}</p>}
           <div className="compare-table-wrap">
             <table className="compare-table">
               <thead>
@@ -139,9 +162,16 @@ export default function Compare({ params, onChange, onNavigate }: CompareProps) 
                     <th key={restaurant.id} scope="col">
                       <button
                         className="compare-name"
-                        onClick={() => onNavigate("detail", restaurant.id)}
+                        onClick={() => onNavigate("detail", restaurant.id, { compare, from: "compare", first })}
                       >
-                        {restaurant.name}
+                        {first === restaurant.id && "第一候補："}{restaurant.name}
+                      </button>
+                      <button className="text-link" aria-pressed={first === restaurant.id}
+                        onClick={() => {
+                          setNotice("");
+                          onChange({ compare, first: first === restaurant.id ? undefined : restaurant.id });
+                        }}>
+                        {first === restaurant.id ? "第一候補を解除" : "第一候補にする"}
                       </button>
                     </th>
                   ))}
@@ -157,7 +187,7 @@ export default function Compare({ params, onChange, onNavigate }: CompareProps) 
                   </tr>
                 ))}
                 <tr>
-                  <th scope="row">メモ（このブラウザ内のみ）</th>
+                  <th scope="row">個人メモ（この端末のブラウザ内のみ・URL共有対象外）</th>
                   {selected.map((restaurant) => (
                     <td key={restaurant.id}>
                       <textarea
@@ -176,20 +206,6 @@ export default function Compare({ params, onChange, onNavigate }: CompareProps) 
               </tbody>
             </table>
           </div>
-          <button
-            className="outline-button"
-            onClick={async () => {
-              try {
-                await navigator.clipboard.writeText(window.location.href);
-                setCopied(true);
-              } catch {
-                setCopied(false);
-              }
-            }}
-          >
-            <Copy size={15} />
-            {copied ? "URLをコピーしました" : "この比較表のURLをコピー"}
-          </button>
         </>
       )}
     </div>

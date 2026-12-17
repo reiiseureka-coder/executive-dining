@@ -692,10 +692,21 @@ figure {
 }
 .about-page,
 .company-page {
-  width: min(840px, calc(100% - 80px));
+  width: 100%;
+  margin-inline: 0;
+  padding-inline: 40px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
 }
-.about-copy {
+.about-page > *,
+.company-page > * {
+  width: min(840px, 100%);
+}
+.about-page > .about-copy,
+.company-page > .company-table {
   width: min(720px, 100%);
+  margin-inline-end: clamp(0px, calc(100% - 720px), 120px);
 }
 .about-copy p {
   width: fit-content;
@@ -729,7 +740,6 @@ figure {
   padding-bottom: 64px;
 }
 .company-table {
-  width: min(720px, 100%);
   border-collapse: collapse;
   table-layout: fixed;
   background: #f8f7f3;
@@ -825,7 +835,8 @@ figure {
   }
   .about-page,
   .company-page {
-    width: min(840px, calc(100% - 48px));
+    width: 100%;
+    padding-inline: 24px;
   }
   .home-hero {
     gap: 32px;
@@ -856,7 +867,8 @@ figure {
   }
   .about-page,
   .company-page {
-    width: min(840px, calc(100% - 36px));
+    width: 100%;
+    padding-inline: 18px;
   }
   .header-inner {
     height: 72px;
@@ -1833,3 +1845,17 @@ select {
   .site-header { background: #f8f7f3; }
   .detail-action-bar { background: #fff; }
 }
+
+/* 写真のないレイアウトと条件入力の最小調整 */
+.home-hero { grid-template-columns: minmax(0, 1fr); }
+.dense-body:only-child { grid-column: 1 / -1; }
+.filter-fields label { min-width: 0; }
+.preset-list .preset-card {
+  display: flex;
+  width: 100%;
+  flex-flow: row wrap;
+  justify-content: space-between;
+  min-height: auto;
+}
+.compare-share, .compare-common, .unknown-results { margin-block: 20px; }
+.compare-share { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; }

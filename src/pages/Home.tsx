@@ -1,5 +1,7 @@
+import FilterFields from "../components/FilterFields";
+import { filterOptions } from "../lib/filters";
 import { useState } from "react";
-import { ArrowRight, Search as SearchIcon } from "lucide-react";
+import { Search as SearchIcon } from "lucide-react";
 import type { Page } from "../types";
 import type { SearchParams } from "../lib/search";
 import { useRestaurants } from "../hooks/useRestaurants";
@@ -14,82 +16,48 @@ interface HomeProps {
   ) => void;
 }
 export default function Home({ onNavigate }: HomeProps) {
-  const [query, setQuery] = useState("");
+  const [params, setParams] = useState<SearchParams>({});
+  const query = params.query?.trim();
   const listing = useRestaurants();
   const restaurants = listing?.restaurants ?? [];
   const isSample = listing?.source === "sample";
-  const nagoyaAreaCounts = [...restaurants
-    .filter((restaurant) => restaurant.address.includes("名古屋市"))
-    .reduce((counts, restaurant) => {
-      const area = restaurant.area.trim();
-      if (area) counts.set(area, (counts.get(area) ?? 0) + 1);
-      return counts;
-    }, new Map<string, number>())]
-    .sort(([areaA, countA], [areaB, countB]) => countB - countA || areaA.localeCompare(areaB, "ja"));
-  const nagoyaAreas = nagoyaAreaCounts.slice(0, 4).map(([area]) => area).join("・");
-  const nagoyaCount = nagoyaAreaCounts.reduce((sum, [, count]) => sum + count, 0);
+  const { areas } = filterOptions(restaurants);
+  const nagoya = restaurants.length > 0 && restaurants.every(r => r.address.includes("名古屋市"));
   const presets = presetCounts(restaurants);
   return (
     <>
       <section className="home-hero page-width">
         <div className="hero-copy">
-          <h1>会食のお店を探す</h1>
+          <h1>{nagoya ? "名古屋の接待・会食ガイド" : "会食のお店を探す"}</h1>
           <p className="hero-description">
-            個室・予算・アクセスを確かめて、落ち着いて大切な話ができるお店を探せます。
+            個室の定員と料金を比べて、候補を3店まで共有できます。料金や定員が未確認の店は要確認と表示します。
           </p>
           <form
-            className="hero-search"
+            className="search-panel"
             onSubmit={(event) => {
               event.preventDefault();
-              onNavigate("search", undefined, { query: query.trim() });
+              onNavigate("search", undefined, { ...params, query });
             }}
           >
+            <FilterFields restaurants={restaurants} params={params} onChange={setParams} />
+            <div className="hero-search">
             <label className="sr-only" htmlFor="home-query">
               店名・エリア・料理を検索
             </label>
             <SearchIcon size={19} aria-hidden="true" />
             <input
               id="home-query"
-              value={query}
-              onChange={(event) => setQuery(event.target.value)}
+              value={params.query ?? ""}
+              onChange={(event) => setParams({ ...params, query: event.target.value })}
               placeholder="店名・エリア・料理"
               type="search"
             />
             <button type="submit">
               探す
-              <ArrowRight size={17} />
             </button>
+            </div>
           </form>
-          <div className="quick-links">
-            <span>条件から</span>
-            <button
-              onClick={() =>
-                onNavigate("search", undefined, { privateRoom: "完全個室" })
-              }
-            >
-              完全個室
-            </button>
-            <button
-              onClick={() =>
-                onNavigate("search", undefined, { budget: "20000" })
-              }
-            >
-              20,000円以内
-            </button>
-            <button
-              onClick={() => onNavigate("search", undefined, { meal: "lunch" })}
-            >
-              ランチ
-            </button>
-          </div>
         </div>
-        <figure className="hero-figure">
-          <img
-            src="https://images.unsplash.com/photo-1414235077428-338989a2e8c0?auto=format&fit=crop&w=1400&q=85"
-            alt="落ち着いたレストランのテーブルセッティングのイメージ"
-            fetchPriority="high"
-          />
-        </figure>
       </section>
       {isSample && (
         <div className="page-width">
@@ -104,18 +72,16 @@ export default function Home({ onNavigate }: HomeProps) {
               <p>目的に合わせた条件をまとめて適用します。</p>
             </div>
           </div>
-          <div className="preset-row" role="list">
+          <div className="preset-list">
             {presets.map(({ preset, count }) => (
               <button
                 key={preset.key}
-                role="listitem"
                 className="preset-card"
                 onClick={() =>
-                  onNavigate("search", undefined, { preset: preset.key })
+                  onNavigate("search", undefined, { preset: preset.key, query })
                 }
               >
                 <strong>{preset.label}</strong>
-                <span>{preset.description}</span>
                 <small>
                   {preset.conditions.join("・")} ／ {count} 店
                 </small>
@@ -134,38 +100,10 @@ export default function Home({ onNavigate }: HomeProps) {
             onClick={() => onNavigate("search", undefined, {})}
           >
             すべてのお店
-            <ArrowRight size={16} />
           </button>
         </div>
-        <div className="area-list">
-          {[
-            { name: "東京", sub: "銀座・六本木・恵比寿・新宿", q: "東京", count: 0 },
-            {
-              name: "名古屋",
-              sub: nagoyaAreas || "名駅・伏見・栄・丸の内",
-              q: "名古屋",
-              count: nagoyaCount,
-            },
-            { name: "大阪", sub: "北堀江", q: "大阪", count: 0 },
-          ].map((area) => (
-            <button
-              key={area.name}
-              onClick={() => onNavigate("search", undefined, { query: area.q })}
-            >
-              <span>
-                <strong>
-                  {area.name}
-                  {area.count > 0 && <em className="area-count">{area.count} 店</em>}
-                </strong>
-                <small>{area.sub}</small>
-              </span>
-              <ArrowRight size={20} />
-            </button>
-          ))}
-        </div>
-        {nagoyaAreaCounts.length > 0 && (
-          <div className="area-chips" aria-label="名古屋のエリア別">
-            {nagoyaAreaCounts.map(([area, count]) => (
+        <div className="area-chips" aria-label="エリア別">
+            {areas.map(([area, count]) => (
               <button
                 key={area}
                 onClick={() => onNavigate("search", undefined, { area })}
@@ -174,8 +112,7 @@ export default function Home({ onNavigate }: HomeProps) {
                 <small>{count} 店</small>
               </button>
             ))}
-          </div>
-        )}
+        </div>
       </section>
       <section className="page-width section-space selection-section">
         <div className="section-heading">
@@ -205,7 +142,6 @@ export default function Home({ onNavigate }: HomeProps) {
             onClick={() => onNavigate("search", undefined, {})}
           >
             条件を指定して探す
-            <ArrowRight size={16} />
           </button>
         </div>
       </section>
